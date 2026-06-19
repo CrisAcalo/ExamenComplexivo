@@ -442,12 +442,23 @@
             </div>
             @if ($planEvaluacionActivo && $resumenNotasCalculadas)
                 @php
-                    // Calcular la nota final como la suma de los puntajes ponderados
-                    $sumaSinRedondear =
-                        (!empty($itemsNotaDirecta) ? $itemsNotaDirecta[0]['puntaje_ponderado_item'] ?? 0 : 0) +
-                        (!empty($itemsRubrica) ? $itemsRubrica[0]['puntaje_ponderado_item'] ?? 0 : 0);
+                    // Componente teórico (nota directa): es un valor único, no una suma de
+                    // partes, así que no sufre doble redondeo. Se usa tal cual.
+                    $notaComponenteTeorico = !empty($itemsNotaDirecta)
+                        ? ($itemsNotaDirecta[0]['puntaje_ponderado_item'] ?? 0)
+                        : 0;
 
-                    // Aplicar el mismo redondeo que se usa en la tabla
+                    // Componente práctico = suma de los componentes de la rúbrica
+                    // (Parte escrita + Defensa/sustentación). Se reutiliza EXACTAMENTE la
+                    // misma suma que se muestra en la tabla de detalle de la página 1
+                    // ("2. CALIFICACIÓN COMPONENTE PRÁCTICO (APORTE 50% ...)"), para que
+                    // ambas páginas coincidan y no diverjan por doble redondeo.
+                    $notaComponentePractico = !empty($componentesRubrica)
+                        ? round(collect($componentesRubrica)->sum('puntaje_ponderado_item'), 2)
+                        : (!empty($itemsRubrica) ? round($itemsRubrica[0]['puntaje_ponderado_item'] ?? 0, 2) : 0);
+
+                    // Nota final = teórico + práctico, redondeada una sola vez al final.
+                    $sumaSinRedondear = $notaComponenteTeorico + $notaComponentePractico;
                     $notaFinalTotal = round($sumaSinRedondear, 2);
 
                     // Función para convertir números a letras con formato PUNTO
@@ -578,15 +589,13 @@
                     </tr>
                     <tr>
                         <td class="text-left">1. COMPONENTE TEÓRICO (SOLUCIÓN DEL CUESTIONARIO)</td>
-                        <td>{{ !empty($itemsNotaDirecta) ? number_format($itemsNotaDirecta[0]['puntaje_ponderado_item'] ?? 0, 2) : '0.00' }}
-                        </td>
+                        <td>{{ number_format($notaComponenteTeorico, 2) }}</td>
                     </tr>
                     <tr>
                         <td class="text-left">
                             2. CALIFICACIÓN COMPONENTE PRÁCTICO
                         </td>
-                        <td>{{ !empty($itemsRubrica) ? number_format($itemsRubrica[0]['puntaje_ponderado_item'] ?? 0, 2) : '0.00' }}
-                        </td>
+                        <td>{{ number_format($notaComponentePractico, 2) }}</td>
                     </tr>
                     <tr style="font-weight: bold;">
                         <td class="text-center"><strong>CALIFICACIÓN FINAL DEL EXÁMEN DE CARÁCTER COMPLEXIVO (1+2)
