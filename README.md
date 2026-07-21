@@ -1,15 +1,18 @@
-# Examen Compexivo
+# Examen Complexivo
 
 Este proyecto utiliza **Laravel 9.x**.
 
-## Requisitos
+## Requisitos Generales
 
-- PHP >= 8.2
-- Composer
-- Node.js y npm
-- Servidor de base de datos (MySQL, SQLite, PostgreSQL, etc.)
+- **Git** para clonar el repositorio.
+- **Node.js y npm** (>= v18).
+- **Composer** (Para manejar dependencias PHP).
 
-## Instalación
+Puedes levantar este proyecto de dos maneras: utilizando un entorno local nativo como **Laragon** (Recomendado para desarrollo) o utilizando **Docker** (Recomendado para pruebas o despliegue).
+
+---
+
+## Opción 1: Instalación en Local (Laragon / XAMPP) - Recomendado para Desarrollo
 
 1. **Clona el repositorio:**
    ```sh
@@ -17,63 +20,71 @@ Este proyecto utiliza **Laravel 9.x**.
    cd ExamenComplexivo
    ```
 
-2. **Instala dependencias de PHP:**
+2. **Instala dependencias de PHP y Node:**
    ```sh
    composer install
-   ```
-
-3. **Instala dependencias de Node.js:**
-   ```sh
    npm install
    ```
 
-4. **Copia el archivo de entorno y configura tus variables:**
+3. **Configura el archivo de entorno:**
+   Copia el archivo `.env.example` a `.env` y configura tus variables locales (Base de datos MySQL, puerto, etc.).
+   ```sh
+   cp .env.example .env
+   ```
 
-    En **Linux/MacOS**:
-    ```sh
-    cp .env.example .env
-    ```
-
-    En **Windows** (CMD):
-    ```cmd
-    copy .env.example .env
-    ```
-
-    En **Windows** (PowerShell):
-    ```powershell
-    Copy-Item .env.example .env
-    ```
-   Edita `.env` según tu configuración local (base de datos, correo, etc).
-
-5. **Genera la clave de la aplicación:**
+4. **Genera la clave de la aplicación y el Storage Link:**
    ```sh
    php artisan key:generate
-   ```
-
-6. **Ejecuta las migraciones y seeders:**
-   ```sh
-   php artisan migrate
-   ```
-   ```sh
-   php artisan db:seed --class=InitialSeeder
-   ```
-   El usuario por defecto y con el rol Super Admin tiene las credenciales:
-   - admin@admin.com
-   - 12345678
-
-7. **Crea un enlace simbolico para el Storage**
-    ```sh
    php artisan storage:link
    ```
 
-8. **Compila los assets de frontend:**
+5. **Ejecuta las migraciones y seeders:**
    ```sh
-   npm run build
+   php artisan migrate:fresh --seed
    ```
+   *(Nota: `DatabaseSeeder` ejecuta automáticamente `RoleSeeder`, `InitialSeeder` y `RubricaSeeder`).*
 
-9. **Inicia el servidor de desarrollo:**
+6. **Inicia el servidor de desarrollo (Vite + Laravel):**
    ```sh
    composer run dev
    ```
 
-Accede a [http://localhost:8000](http://localhost:8000) en tu navegador.
+---
+
+## Opción 2: Instalación con Docker (Pruebas / Producción)
+
+El proyecto cuenta con una imagen Docker preconfigurada (`crisacalo/examen_complexivo:latest`) que incluye PHP 8.2, Nginx y MySQL 8.0.
+
+1. **Configura el entorno Docker:**
+   Copia el archivo de configuración preparado para Docker:
+   ```sh
+   cp .env.docker .env
+   ```
+
+2. **Descarga y levanta los contenedores:**
+   ```sh
+   docker-compose pull
+   docker-compose up -d
+   ```
+
+3. **Migraciones iniciales (Solo la primera vez):**
+   Si es la primera vez que levantas la base de datos en Docker, ejecuta:
+   ```sh
+   docker exec -it laravel_app php artisan migrate:fresh --seed
+   ```
+
+*(Para más detalles sobre Docker, consulta el archivo `MD/setup_docker.md`).*
+
+---
+
+## Credenciales por Defecto (Super Admin)
+
+Independientemente del entorno que utilices, el seeder crea el siguiente usuario administrador por defecto:
+
+- **Correo:** `admin@admin.com`
+- **Contraseña:** `password` 
+*(Nota: Aunque anteriormente era 12345678, el seeder actual establece la contraseña como 'password').*
+
+## Documentación Adicional
+
+En la carpeta `MD/` encontrarás guías más detalladas sobre los ambientes y la auditoría del proyecto.

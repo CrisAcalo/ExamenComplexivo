@@ -1,2 +1,10 @@
 *
 !.gitignore
+!logos/
+!fondos/
+!iconos/
+!plantillas-word/
+!logos/**
+!fondos/**
+!iconos/**
+!plantillas-word/**
