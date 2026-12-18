@@ -22,14 +22,14 @@
                         </p>
                     </div>
                 </div>
-                @can('gestionar roles y permisos')
+                @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
                     <button class="btn btn-lg text-white" data-bs-toggle="modal" data-bs-target="#createDataModal"
                             style="border: 2px solid white; background: transparent; transition: all 0.3s ease;"
                             onmouseover="this.style.background='rgba(255,255,255,0.2)'"
                             onmouseout="this.style.background='transparent'">
                         <i class="bi bi-plus-circle me-2"></i>Agregar Nuevo Rol
                     </button>
-                @endcan
+                @endif
             </div>
         </div>
     </div>
@@ -115,36 +115,47 @@
                                             </div>
                                         </td>
                                         <td class="text-center">
-                                            @can('gestionar roles y permisos')
+                                            @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
                                                 <button type="button" class="btn btn-sm px-3"
                                                         style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); color: white; border: none;"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#updatePermisionsModal"
                                                         wire:click="permisosBusqueda({{ $row->id }})"
                                                         title="Asignar permisos">
-                                                    <i class="bi bi-key me-1"></i>Asignar Permisos
+                                                    <span wire:loading.remove wire:target="permisosBusqueda({{ $row->id }})">
+                                                        <i class="bi bi-key me-1"></i>Asignar Permisos
+                                                    </span>
+                                                    <span wire:loading wire:target="permisosBusqueda({{ $row->id }})">
+                                                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                        Cargando...
+                                                    </span>
                                                 </button>
                                             @else
                                                 <span class="badge bg-secondary">Solo lectura</span>
-                                            @endcan
+                                            @endif
                                         </td>
                                         <td class="text-center">
                                             <div class="btn-group btn-group-sm" role="group">
-                                                @can('gestionar roles y permisos')
-                                                    <button data-bs-toggle="modal" data-bs-target="#updateDataModal"
-                                                            class="btn btn-outline-primary"
+                                                @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
+                                                    <button class="btn btn-outline-primary"
                                                             wire:click="edit({{ $row->id }})"
                                                             title="Editar">
-                                                        <i class="bi bi-pencil-square"></i>
+                                                        <span wire:loading.remove wire:target="edit({{ $row->id }})">
+                                                            <i class="bi bi-pencil-square"></i>
+                                                        </span>
+                                                        <span wire:loading wire:target="edit({{ $row->id }})">
+                                                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                        </span>
                                                     </button>
 
                                                     @if(!in_array($row->name, ['Super Admin']))
                                                         <button type="button" class="btn btn-outline-danger"
-                                                                data-bs-toggle="modal"
-                                                                data-bs-target="#deleteDataModal"
                                                                 wire:click="eliminar({{ $row->id }})"
                                                                 title="Eliminar">
-                                                            <i class="bi bi-trash"></i>
+                                                            <span wire:loading.remove wire:target="eliminar({{ $row->id }})">
+                                                                <i class="bi bi-trash"></i>
+                                                            </span>
+                                                            <span wire:loading wire:target="eliminar({{ $row->id }})">
+                                                                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                            </span>
                                                         </button>
                                                     @else
                                                         <button class="btn btn-outline-secondary" disabled title="Rol protegido">
@@ -153,7 +164,7 @@
                                                     @endif
                                                 @else
                                                     <span class="badge bg-secondary">Solo lectura</span>
-                                                @endcan
+                                                @endif
                                             </div>
                                         </td>
                                     </tr>

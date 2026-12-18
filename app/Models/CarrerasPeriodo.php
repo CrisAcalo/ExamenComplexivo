@@ -13,7 +13,7 @@ class CarrerasPeriodo extends Model
 
     protected $table = 'carreras_periodos';
 
-    protected $fillable = ['carrera_id','periodo_id','docente_apoyo_id','director_id'];
+    protected $fillable = ['carrera_id','periodo_id','docente_apoyo_id','director_id', 'plantilla_acta_word_id'];
 
     /**
      * @return \Illuminate\Database\Eloquent\Relations\HasOne
@@ -97,5 +97,13 @@ class CarrerasPeriodo extends Model
     {
         // Devuelve los estudiantes asignados a esta carrera en este periodo
         return $this->hasMany(Estudiante::class, 'carrera_periodo_id', 'id');
+    }
+
+    /**
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsTo
+     */
+    public function plantillaActaWord()
+    {
+        return $this->belongsTo(PlantillaActaWord::class, 'plantilla_acta_word_id', 'id');
     }
 }

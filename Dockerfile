@@ -13,16 +13,19 @@ RUN composer install --no-dev --no-scripts --optimize-autoloader --prefer-dist
 COPY package.json package-lock.json ./
 RUN npm install
 COPY . .
-RUN npm run build
+RUN npm run build \
+    && rm -rf node_modules bootstrap/cache/*.php
 
 FROM base AS production
-COPY --from=builder /var/www/html/vendor ./vendor
-COPY --from=builder /var/www/html/public/build ./public/build
+COPY docker/php/local.ini /usr/local/etc/php/conf.d/local.ini
 COPY --from=builder /var/www/html .
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
     && chmod +x /usr/local/bin/entrypoint.sh
-RUN chown -R www-data:www-data storage bootstrap/cache \
+RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views \
+        storage/logs storage/app/public storage/app/private bootstrap/cache \
+    && php artisan package:discover --ansi \
+    && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache
 EXPOSE 9000
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

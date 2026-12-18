@@ -99,7 +99,7 @@
                                 <label class="me-2 mb-0 fw-semibold small">
                                     <i class="bi bi-mortarboard me-1"></i>Carrera-Período:
                                 </label>
-                                <select wire:model="carrera_periodo_filter" class="form-select form-select-sm" style="max-width: 400px;">
+                                <x-searchable-select wire:model="carrera_periodo_filter" class="form-select-sm" style="max-width: 400px;" placeholder="Todos los estudiantes">
                                     @if($this->puedeVerTodosEstudiantes())
                                         <option value="">Todos los estudiantes</option>
                                     @else
@@ -109,7 +109,7 @@
                                             </option>
                                         @endforeach
                                     @endif                                
-                                </select>
+                                </x-searchable-select>
                             </div>
                         </div>
                     </div>
@@ -177,16 +177,25 @@
                                         <td class="text-center">
                                             <div class="btn-group btn-group-sm" role="group">
                                                 @if($this->puedeGestionarEstudiantes())
-                                                    <button data-bs-toggle="modal" data-bs-target="#updateDataModal"
-                                                            class="btn btn-outline-primary"
+                                                    <button class="btn btn-outline-primary"
                                                             wire:click="edit({{ $row->id }})"
                                                             title="Editar">
-                                                        <i class="bi bi-pencil-square"></i>
+                                                        <span wire:loading.remove wire:target="edit({{ $row->id }})">
+                                                            <i class="bi bi-pencil-square"></i>
+                                                        </span>
+                                                        <span wire:loading wire:target="edit({{ $row->id }})">
+                                                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                        </span>
                                                     </button>
                                                     <button class="btn btn-outline-danger"
                                                             wire:click="eliminar({{ $row->id }})"
                                                             title="Eliminar">
-                                                        <i class="bi bi-trash"></i>
+                                                        <span wire:loading.remove wire:target="eliminar({{ $row->id }})">
+                                                            <i class="bi bi-trash"></i>
+                                                        </span>
+                                                        <span wire:loading wire:target="eliminar({{ $row->id }})">
+                                                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                        </span>
                                                     </button>
                                                 @else
                                                     <span class="badge bg-secondary">Solo lectura</span>

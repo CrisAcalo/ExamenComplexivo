@@ -26,6 +26,8 @@ class Users extends Component
     public $importing = false;
     public $importFinished = false;
     public $importErrors = [];
+    public $previewData = [];
+    public $showPreview = false;
     public $perPage = 13; // NUEVO
     public $departamentosDisponibles = []; // Para poblar el selector
     public $departamento_filter = ''; // Filtro por departamento en la vista
@@ -87,7 +89,7 @@ class Users extends Component
         $user = auth()->user();
 
         // Super Admin o Admin con permiso
-        if (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user) && Gate::allows('gestionar usuarios')) {
+        if (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user)) {
             return;
         }
 
@@ -107,7 +109,7 @@ class Users extends Component
         $user = auth()->user();
 
         // Super Admin o Admin con permiso
-        if (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user) && Gate::allows('gestionar usuarios')) {
+        if (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user)) {
             return true;
         }
 
@@ -127,7 +129,7 @@ class Users extends Component
         $user = auth()->user();
 
         // Super Admin o Admin con permiso
-        if (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user) && Gate::allows('importar profesores')) {
+        if (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user)) {
             return true;
         }
 
@@ -144,7 +146,7 @@ class Users extends Component
      */
     private function puedeGestionarRoles()
     {
-        return Gate::allows('gestionar roles y permisos');
+        return \App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user());
     }
 
     public function render()
@@ -274,6 +276,7 @@ class Users extends Component
         }
 
         $this->usuarioFounded = User::find($id);
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'deleteDataModal']);
     }
     public function destroy($id)
     {
@@ -318,6 +321,64 @@ class Users extends Component
         $this->importing = false;
         $this->importFinished = false;
         $this->importErrors = [];
+        $this->showPreview = false;
+        $this->previewData = [];
+    }
+
+    public function previsualizarProfesores()
+    {
+        if (!$this->puedeImportarProfesores()) {
+            session()->flash('error', 'No tienes permisos para importar profesores.');
+            return;
+        }
+
+        $this->validate([
+            'archivoExcelProfesores' => 'required|file|mimes:xlsx,xls',
+            'departamento_id' => 'required|exists:departamentos,id',
+        ], [
+            'archivoExcelProfesores.required' => 'Debe seleccionar un archivo.',
+            'archivoExcelProfesores.mimes' => 'El archivo debe ser de tipo Excel (xlsx, xls).',
+            'departamento_id.required' => 'Debe seleccionar un departamento.',
+            'departamento_id.exists' => 'El departamento seleccionado no es válido.',
+        ]);
+
+        $this->importing = true;
+        $this->importFinished = false;
+        $this->importErrors = [];
+        $this->previewData = [];
+
+        try {
+            $import = new ProfesoresImport($this->departamento_id);
+            $array = Excel::toArray($import, $this->archivoExcelProfesores->getRealPath());
+
+            if (count($array) > 0) {
+                $rows = $array[0];
+                $rules = $import->rules();
+                $messages = method_exists($import, 'customValidationMessages') ? $import->customValidationMessages() : [];
+                $currentRowIndex = $import->headingRow() + 1;
+
+                foreach ($rows as $row) {
+                    if (empty($row['apellidos']) || empty($row['nombres']) || empty($row['cedula'])) {
+                        $currentRowIndex++;
+                        continue;
+                    }
+
+                    $validator = \Illuminate\Support\Facades\Validator::make($row, $rules, $messages);
+
+                    $this->previewData[] = [
+                        'row_index' => $currentRowIndex,
+                        'data' => $row,
+                        'is_valid' => !$validator->fails(),
+                        'errors' => $validator->errors()->all()
+                    ];
+                    $currentRowIndex++;
+                }
+            }
+            $this->showPreview = true;
+        } catch (\Exception $e) {
+            session()->flash('error', 'Error leyendo el archivo: ' . $e->getMessage());
+        }
+        $this->importing = false;
     }
 
     public function importarProfesores()
@@ -341,6 +402,7 @@ class Users extends Component
         $this->importing = true;
         $this->importFinished = false;
         $this->importErrors = [];
+        $this->showPreview = false;
 
         try {
             // Pasar departamento_id al importador

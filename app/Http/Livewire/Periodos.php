@@ -17,6 +17,17 @@ class Periodos extends Component
     public $periodoAEliminarId;
     public $confirmingPeriodoDeletion = false;
 
+    protected $messages = [
+        'codigo_periodo.required' => 'El código del período es obligatorio.',
+        'codigo_periodo.unique' => 'Este código de período ya está registrado.',
+        'codigo_periodo.max' => 'El código de período no puede exceder los 20 caracteres.',
+        'fecha_inicio.required' => 'La fecha de inicio es obligatoria.',
+        'fecha_inicio.date' => 'La fecha de inicio no es válida.',
+        'fecha_fin.required' => 'La fecha de fin es obligatoria.',
+        'fecha_fin.date' => 'La fecha de fin no es válida.',
+        'fecha_fin.after_or_equal' => 'La fecha de fin debe ser posterior o igual a la fecha de inicio.',
+    ];
+
     public function mount()
     {
         $this->verificarAccesoPeriodos();
@@ -45,8 +56,7 @@ class Periodos extends Component
     {
         $user = auth()->user();
         // Solo Super Admin puede gestionar (crear/editar/eliminar)
-        return $user->hasRole('Super Admin') &&
-               $user->hasPermissionTo('gestionar periodos');
+        return $user->hasRole('Super Admin');
     }
 
     public function puedeVerPeriodos()
@@ -197,6 +207,8 @@ class Periodos extends Component
         $this->descripcion = $record->descripcion;
         $this->fecha_inicio = $record->fecha_inicio;
         $this->fecha_fin = $record->fecha_fin;
+        
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'updateDataModal']);
     }
 
     public function update()
@@ -265,7 +277,7 @@ class Periodos extends Component
         // Si pasa las validaciones, prepara el modal
         $this->periodoAEliminarId = $id;
         $this->confirmingPeriodoDeletion = true;
-        // El modal se abre por data-bs-toggle en el botón, no necesitamos un evento JS aquí.
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'deleteDataModal']);
     }
 
     public function destroy()

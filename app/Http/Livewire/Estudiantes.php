@@ -23,6 +23,8 @@ class Estudiantes extends Component
     public $importErrors = [];
     public $importing = false;
     public $importFinished = false;
+    public $previewData = [];
+    public $showPreview = false;
     public $perPage = 10;
     public $carrerasPeriodosAccesibles = [];
     public $carrerasPeriodosDisponibles = []; // Para poblar el selector
@@ -51,10 +53,7 @@ class Estudiantes extends Component
 
         // Super Admin y Administrador con permisos específicos
         if (ContextualAuth::isSuperAdminOrAdmin($user)) {
-            return Gate::allows('gestionar estudiantes') ||
-                   Gate::allows('ver listado estudiantes') ||
-                   Gate::allows('importar estudiantes') ||
-                   Gate::allows('exportar estudiantes');
+            return true;
         }
 
         // Director y Docente de Apoyo tienen acceso automático si tienen asignaciones
@@ -63,10 +62,7 @@ class Estudiantes extends Component
         }
 
         // Otros roles requieren permisos específicos
-        return Gate::allows('gestionar estudiantes') ||
-               Gate::allows('ver listado estudiantes') ||
-               Gate::allows('importar estudiantes') ||
-               Gate::allows('exportar estudiantes');
+        return false;
     }
 
     /**
@@ -142,7 +138,7 @@ class Estudiantes extends Component
             'nombres' => 'required',
             'apellidos' => 'required',
             'cedula' => 'required|unique:estudiantes,cedula,' . $this->selected_id,
-            'correo' => 'required|email|unique:estudiantes,correo,' . $this->selected_id,
+            'correo' => 'nullable|email|unique:estudiantes,correo,' . $this->selected_id,
             'telefono' => 'nullable',
             'username' => 'required|unique:estudiantes,username,' . $this->selected_id,
             'ID_estudiante' => 'required|unique:estudiantes,ID_estudiante,' . $this->selected_id,
@@ -151,6 +147,21 @@ class Estudiantes extends Component
 
         return $rules;
     }
+
+    protected $messages = [
+        'nombres.required' => 'El campo nombres es obligatorio.',
+        'apellidos.required' => 'El campo apellidos es obligatorio.',
+        'cedula.required' => 'La cédula es obligatoria.',
+        'cedula.unique' => 'Esta cédula ya está registrada en el sistema.',
+        'correo.email' => 'El correo debe tener un formato válido.',
+        'correo.unique' => 'Este correo ya está registrado en el sistema.',
+        'username.required' => 'El nombre de usuario es obligatorio.',
+        'username.unique' => 'Este nombre de usuario ya está registrado.',
+        'ID_estudiante.required' => 'El ID ESPE es obligatorio.',
+        'ID_estudiante.unique' => 'Este ID ESPE ya está registrado.',
+        'carrera_periodo_id.required' => 'Debe seleccionar una carrera y período.',
+        'carrera_periodo_id.exists' => 'La carrera y período seleccionados no son válidos.',
+    ];
 
     public function cancel()
     {
@@ -185,7 +196,7 @@ class Estudiantes extends Component
                 'unique:estudiantes,cedula,NULL,id,carrera_periodo_id,' . $this->carrera_periodo_id
             ],
             'correo' => [
-                'required',
+                'nullable',
                 'email',
                 'unique:estudiantes,correo,NULL,id,carrera_periodo_id,' . $this->carrera_periodo_id
             ],
@@ -205,7 +216,7 @@ class Estudiantes extends Component
             'nombres' => $this->nombres,
             'apellidos' => $this->apellidos,
             'cedula' => $this->cedula,
-            'correo' => $this->correo,
+            'correo' => empty($this->correo) ? null : $this->correo,
             'telefono' => $this->telefono,
             'username' => $this->username,
             'ID_estudiante' => $this->ID_estudiante,
@@ -235,6 +246,8 @@ class Estudiantes extends Component
         $this->username = $record->username;
         $this->ID_estudiante = $record->ID_estudiante;
         $this->carrera_periodo_id = $record->carrera_periodo_id;
+        
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'updateDataModal']);
     }
 
     public function update()
@@ -253,7 +266,7 @@ class Estudiantes extends Component
                 'unique:estudiantes,cedula,' . $this->selected_id . ',id,carrera_periodo_id,' . $this->carrera_periodo_id
             ],
             'correo' => [
-                'required',
+                'nullable',
                 'email',
                 'unique:estudiantes,correo,' . $this->selected_id . ',id,carrera_periodo_id,' . $this->carrera_periodo_id
             ],
@@ -275,7 +288,7 @@ class Estudiantes extends Component
                 'nombres' => $this->nombres,
                 'apellidos' => $this->apellidos,
                 'cedula' => $this->cedula,
-                'correo' => $this->correo,
+                'correo' => empty($this->correo) ? null : $this->correo,
                 'telefono' => $this->telefono,
                 'username' => $this->username,
                 'ID_estudiante' => $this->ID_estudiante,
@@ -328,6 +341,61 @@ class Estudiantes extends Component
         $this->importing = false;
         $this->importFinished = false;
         $this->importErrors = [];
+        $this->showPreview = false;
+        $this->previewData = [];
+    }
+
+    public function previsualizarEstudiantes()
+    {
+        if (!$this->puedeImportarEstudiantes()) {
+            session()->flash('error', 'No tienes permisos para importar estudiantes.');
+            return;
+        }
+
+        $this->validate([
+            'archivoExcel' => 'required|file|mimes:xlsx,xls',
+            'carrera_periodo_id' => 'required|exists:carreras_periodos,id',
+        ], [
+            'carrera_periodo_id.required' => 'Debe seleccionar una carrera y periodo para los estudiantes.',
+        ]);
+
+        $this->importing = true;
+        $this->importFinished = false;
+        $this->importErrors = [];
+        $this->previewData = [];
+
+        try {
+            $import = new EstudiantesImport($this->carrera_periodo_id);
+            $array = Excel::toArray($import, $this->archivoExcel->getRealPath());
+
+            if (count($array) > 0) {
+                $rows = $array[0];
+                $rules = $import->rules();
+                $messages = method_exists($import, 'customValidationMessages') ? $import->customValidationMessages() : [];
+                $currentRowIndex = $import->headingRow() + 1;
+
+                foreach ($rows as $row) {
+                    if (empty($row['id_espe']) && empty($row['apellidos']) && empty($row['nombres']) && empty($row['cedula']) && empty($row['correo'])) {
+                        $currentRowIndex++;
+                        continue;
+                    }
+
+                    $validator = \Illuminate\Support\Facades\Validator::make($row, $rules, $messages);
+
+                    $this->previewData[] = [
+                        'row_index' => $currentRowIndex,
+                        'data' => $row,
+                        'is_valid' => !$validator->fails(),
+                        'errors' => $validator->errors()->all()
+                    ];
+                    $currentRowIndex++;
+                }
+            }
+            $this->showPreview = true;
+        } catch (\Exception $e) {
+            session()->flash('error', 'Error leyendo el archivo: ' . $e->getMessage());
+        }
+        $this->importing = false;
     }
 
     public function importarEstudiantes()
@@ -348,6 +416,7 @@ class Estudiantes extends Component
         $this->importing = true;
         $this->importFinished = false;
         $this->importErrors = [];
+        $this->showPreview = false;
 
         // Pasar carrera_periodo_id al importador
         $import = new EstudiantesImport($this->carrera_periodo_id);
@@ -393,7 +462,7 @@ class Estudiantes extends Component
 
         // Super Admin con permiso específico
         if (ContextualAuth::isSuperAdminOrAdmin($user)) {
-            return Gate::allows('gestionar estudiantes');
+            return true;
         }
 
         // Verificar si tiene asignaciones contextuales como Director o Docente de Apoyo
@@ -408,7 +477,7 @@ class Estudiantes extends Component
         }
 
         // Otros roles requieren el permiso específico
-        return Gate::allows('gestionar estudiantes');
+        return false;
     }
 
    public function puedeVerTodosEstudiantes()
@@ -425,7 +494,7 @@ class Estudiantes extends Component
 
         // Super Admin y Administrador con permisos específicos
         if (ContextualAuth::isSuperAdminOrAdmin($user)) {
-            return Gate::allows('gestionar estudiantes') || Gate::allows('ver listado estudiantes');
+            return true;
         }
 
         // Director y Docente de Apoyo pueden visualizar si tienen asignaciones activas
@@ -434,7 +503,7 @@ class Estudiantes extends Component
         }
 
         // Otros roles requieren permisos específicos
-        return Gate::allows('gestionar estudiantes') || Gate::allows('ver listado estudiantes');
+        return false;
     }
 
     /**
@@ -446,7 +515,7 @@ class Estudiantes extends Component
 
         // Super Admin y Administrador con permiso específico
         if (ContextualAuth::isSuperAdminOrAdmin($user)) {
-            return Gate::allows('importar estudiantes');
+            return true;
         }
 
         // Director y Docente de Apoyo pueden importar si tienen asignaciones activas
@@ -455,7 +524,7 @@ class Estudiantes extends Component
         }
 
         // Otros roles requieren el permiso específico
-        return Gate::allows('importar estudiantes');
+        return false;
     }
 
     /**
@@ -467,7 +536,7 @@ class Estudiantes extends Component
 
         // Super Admin y Administrador con permiso específico
         if (ContextualAuth::isSuperAdminOrAdmin($user)) {
-            return Gate::allows('exportar estudiantes');
+            return true;
         }
 
         // Director y Docente de Apoyo pueden exportar si tienen asignaciones activas
@@ -476,6 +545,6 @@ class Estudiantes extends Component
         }
 
         // Otros roles requieren el permiso específico
-        return Gate::allows('exportar estudiantes');
+        return false;
     }
 }

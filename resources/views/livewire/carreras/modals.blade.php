@@ -1,4 +1,4 @@
-@can('gestionar carreras')
+@if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
     <!-- Modal: Crear Nueva Carrera -->
     <div wire:ignore.self class="modal fade" id="createDataModal" data-bs-backdrop="static" tabindex="-1"
          aria-labelledby="createDataModalLabel" aria-hidden="true">
@@ -74,13 +74,13 @@
                                 <span class="input-group-text bg-light border-end-0">
                                     <i class="bi bi-building-check text-muted"></i>
                                 </span>
-                                <select wire:model="departamento_id" id="departamento_id_create"
-                                        class="form-select border-start-0 @error('departamento_id') is-invalid @enderror">
+                                <x-searchable-select wire:model="departamento_id" id="departamento_id_create"
+                                        class="border-start-0 @error('departamento_id') is-invalid @enderror" placeholder="--Seleccione un Departamento--">
                                     <option value="">--Seleccione un Departamento--</option>
                                     @foreach($departamentos->sortBy('nombre') as $dep)
                                         <option value="{{ $dep->id }}">{{ $dep->nombre }}</option>
                                     @endforeach
-                                </select>
+                                </x-searchable-select>
                             </div>
                             @error('departamento_id')
                                 <div class="text-danger small mt-1">
@@ -240,13 +240,13 @@
                                 <span class="input-group-text bg-light border-end-0">
                                     <i class="bi bi-building-check text-muted"></i>
                                 </span>
-                                <select wire:model="departamento_id" id="departamento_id_update"
-                                        class="form-select border-start-0 @error('departamento_id') is-invalid @enderror">
+                                <x-searchable-select wire:model="departamento_id" id="departamento_id_update"
+                                        class="border-start-0 @error('departamento_id') is-invalid @enderror" placeholder="--Seleccione un Departamento--">
                                     <option value="">--Seleccione un Departamento--</option>
                                     @foreach($departamentos->sortBy('nombre') as $dep)
                                         <option value="{{ $dep->id }}">{{ $dep->nombre }}</option>
                                     @endforeach
-                                </select>
+                                </x-searchable-select>
                             </div>
                             @error('departamento_id')
                                 <div class="text-danger small mt-1">
@@ -383,4 +383,4 @@
             </div>
         </div>
     </div>
-@endcan
+@endif

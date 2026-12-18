@@ -21,14 +21,16 @@ class TribunalesImport implements WithMultipleSheets
     protected $carrera_periodo_id;
     protected $fecha;
     protected $primeraHoja;
+    protected $previewMode;
 
     /**
      * Constructor para recibir el carrera_periodo_id y la fecha
      */
-    public function __construct($carrera_periodo_id, $fecha)
+    public function __construct($carrera_periodo_id, $fecha, $previewMode = false)
     {
         $this->carrera_periodo_id = $carrera_periodo_id;
         $this->fecha = $fecha;
+        $this->previewMode = $previewMode;
     }
 
     /**
@@ -37,7 +39,7 @@ class TribunalesImport implements WithMultipleSheets
     public function sheets(): array
     {
         // Crear instancia de la primera hoja
-        $this->primeraHoja = new TribunalesFirstSheetImport($this->carrera_periodo_id, $this->fecha);
+        $this->primeraHoja = new TribunalesFirstSheetImport($this->carrera_periodo_id, $this->fecha, $this->previewMode);
 
         return [
             0 => $this->primeraHoja, // Solo procesar la primera hoja (índice 0)
@@ -59,6 +61,14 @@ class TribunalesImport implements WithMultipleSheets
     {
         return $this->primeraHoja ? $this->primeraHoja->getExitosos() : 0;
     }
+
+    /**
+     * Obtener datos de previsualización
+     */
+    public function getPreviewData(): array
+    {
+        return $this->primeraHoja ? $this->primeraHoja->getPreviewData() : [];
+    }
 }
 
 /**
@@ -70,11 +80,19 @@ class TribunalesFirstSheetImport implements ToCollection, WithHeadingRow, SkipsE
     protected $fecha;
     protected $errores = [];
     protected $exitosos = 0;
+    protected $previewMode = false;
+    protected $previewData = [];
 
-    public function __construct($carrera_periodo_id, $fecha)
+    public function __construct($carrera_periodo_id, $fecha, $previewMode = false)
     {
         $this->carrera_periodo_id = $carrera_periodo_id;
         $this->fecha = $fecha;
+        $this->previewMode = $previewMode;
+    }
+
+    public function getPreviewData(): array
+    {
+        return $this->previewData;
     }
 
     /**
@@ -89,14 +107,27 @@ class TribunalesFirstSheetImport implements ToCollection, WithHeadingRow, SkipsE
         foreach ($tribunalesAgrupados as $nombreEstudiante => $filasTribunal) {
             try {
                 $this->procesarTribunal($nombreEstudiante, $filasTribunal);
-                $this->exitosos++;
+                if (!$this->previewMode) {
+                    $this->exitosos++;
+                }
             } catch (\Exception $e) {
                 // Obtener el nombre del tribunal desde la primera fila para el mensaje de error
                 $nombreTribunal = $filasTribunal[0]['tribunal'] ?? 'Desconocido';
-                $this->errores[] = [
-                    'tribunal' => "{$nombreTribunal} - {$nombreEstudiante}",
-                    'mensaje' => $e->getMessage()
-                ];
+                
+                if ($this->previewMode) {
+                    $this->previewData[] = [
+                        'is_valid' => false,
+                        'estudiante_raw' => $nombreEstudiante,
+                        'tribunal_raw' => $nombreTribunal,
+                        'caso_raw' => $filasTribunal[0]['caso'] ?? '',
+                        'errors' => [$e->getMessage()]
+                    ];
+                } else {
+                    $this->errores[] = [
+                        'tribunal' => "{$nombreTribunal} - {$nombreEstudiante}",
+                        'mensaje' => $e->getMessage()
+                    ];
+                }
             }
         }
     }
@@ -161,18 +192,22 @@ class TribunalesFirstSheetImport implements ToCollection, WithHeadingRow, SkipsE
 
             // Validar que tengamos al menos tribunal y estudiante
             if (empty($tribunal)) {
-                $this->errores[] = [
-                    'tribunal' => "Fila " . ($index + 7), // +7 porque headingRow=6 y el índice empieza en 0
-                    'mensaje' => "La columna TRIBUNAL está vacía y no se pudo propagar de filas anteriores"
-                ];
+                $msg = "La columna TRIBUNAL está vacía y no se pudo propagar de filas anteriores";
+                if ($this->previewMode) {
+                    $this->previewData[] = ['is_valid' => false, 'estudiante_raw' => 'Fila '.($index+7), 'tribunal_raw' => '', 'caso_raw' => '', 'errors' => [$msg]];
+                } else {
+                    $this->errores[] = ['tribunal' => "Fila " . ($index + 7), 'mensaje' => $msg];
+                }
                 continue;
             }
 
             if (empty($estudiante)) {
-                $this->errores[] = [
-                    'tribunal' => $tribunal,
-                    'mensaje' => "La columna ESTUDIANTE está vacía en la fila " . ($index + 7)
-                ];
+                $msg = "La columna ESTUDIANTE está vacía en la fila " . ($index + 7);
+                if ($this->previewMode) {
+                    $this->previewData[] = ['is_valid' => false, 'estudiante_raw' => 'Fila '.($index+7), 'tribunal_raw' => $tribunal, 'caso_raw' => $caso, 'errors' => [$msg]];
+                } else {
+                    $this->errores[] = ['tribunal' => $tribunal, 'mensaje' => $msg];
+                }
                 continue;
             }
 
@@ -252,6 +287,26 @@ class TribunalesFirstSheetImport implements ToCollection, WithHeadingRow, SkipsE
         // Obtener el caso desde la primera fila (ya viene propagado)
         $caso = $primeraFila['caso'] ?? null;
         $caso = !empty(trim($caso)) ? trim($caso) : null;
+
+        if ($this->previewMode) {
+            $presidente = User::find($miembros['Presidente'] ?? null);
+            $integrante1 = User::find($miembros['Integrante 1'] ?? null);
+            $integrante2 = User::find($miembros['Integrante 2'] ?? null);
+
+            $this->previewData[] = [
+                'is_valid' => true,
+                'estudiante_raw' => $estudiante->getNombreCompleto(),
+                'tribunal_raw' => $nombreTribunal,
+                'caso_raw' => $caso,
+                'horario' => $horarioData['hora_inicio'] . ' - ' . $horarioData['hora_fin'],
+                'laboratorio' => $laboratorio,
+                'presidente' => $presidente ? $presidente->name . ' ' . $presidente->lastname : '-',
+                'integrante1' => $integrante1 ? $integrante1->name . ' ' . $integrante1->lastname : '-',
+                'integrante2' => $integrante2 ? $integrante2->name . ' ' . $integrante2->lastname : '-',
+                'errors' => []
+            ];
+            return;
+        }
 
         // Crear tribunal en una transacción
         DB::transaction(function () use ($estudiante, $horarioData, $miembros, $nombreTribunal, $laboratorio, $caso) {

@@ -8,6 +8,8 @@ use Livewire\WithFileUploads;
 use App\Models\PlantillaActaWord;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use App\Models\CarrerasPeriodo;
 
 class PlantillasActaWord extends Component
 {
@@ -21,8 +23,10 @@ class PlantillasActaWord extends Component
     public $plantillaAEliminarId;
 
     public $keyWord = '';
+    
+    public $variablesPorPlan = [];
 
-    // Variables disponibles para mostrar al usuario
+    // Variables disponibles comunes para mostrar al usuario
     public $variablesDisponibles = [
         '${tribunal_id}' => 'ID del tribunal',
         '${estudiante_nombre}' => 'Nombre del estudiante',
@@ -40,8 +44,6 @@ class PlantillasActaWord extends Component
         '${integrante2_cedula}' => 'Cédula del integrante 2',
         '${director_nombre}' => 'Nombre del director',
         '${director_cedula}' => 'Cédula del director',
-        '${nota_componente_teorico}' => 'Nota componente teórico (sobre 20)',
-        '${nota_componente_practico}' => 'Nota componente práctico (sobre 20)',
         '${nota_final}' => 'Nota final total (sobre 20)',
         '${nota_final_letras}' => 'Nota final en letras',
         '${aprobado}' => 'SÍ o NO (texto)',
@@ -53,26 +55,6 @@ class PlantillasActaWord extends Component
         '${estudiante_nombre_completo}' => 'Nombre completo del estudiante (apellidos + nombres)',
         '${carrera_nombre_procesado}' => 'Nombre de carrera sin las últimas dos palabras',
         '${fecha_examen_formato_completo}' => 'Fecha en formato dd/mm/yyyy',
-        
-        // Variables de calificación detallada
-        '${nota_teorico_sobre_20}' => 'Calificación teórica sobre 20 puntos',
-        '${ponderacion_teorico}' => 'Ponderación del componente teórico (%)',
-        '${calificacion_teorico_ponderada}' => 'Calificación teórica ponderada',
-        '${componente1_calificacion_ponderada}' => 'Calificación ponderada del primer componente',
-        
-        '${nota_practico_sobre_20}' => 'Calificación práctica sobre 20 puntos',
-        '${ponderacion_practico}' => 'Ponderación del componente práctico (%)',
-        '${calificacion_practico_ponderada}' => 'Calificación práctica ponderada',
-        '${componente2_calificacion_ponderada}' => 'Calificación ponderada del segundo componente',
-        
-        // Variables para componentes de rúbrica individuales
-        '${componente1_nombre}' => 'Nombre del primer componente de rúbrica',
-        '${componente1_nota}' => 'Nota del primer componente',
-        '${componente1_ponderacion}' => 'Ponderación del primer componente',
-        
-        '${componente2_nombre}' => 'Nombre del segundo componente de rúbrica',
-        '${componente2_nota}' => 'Nota del segundo componente',
-        '${componente2_ponderacion}' => 'Ponderación del segundo componente',
         
         // Variables para fechas
         '${fecha_formato_barra}' => 'Fecha en formato dd/mm/yyyy',
@@ -95,13 +77,36 @@ class PlantillasActaWord extends Component
     public function mount()
     {
         $this->verificarAcceso();
+        $this->cargarVariablesPorPlan();
+    }
+    
+    protected function cargarVariablesPorPlan()
+    {
+        $planes = \App\Models\PlanEvaluacion::with('carreraPeriodo.carrera', 'carreraPeriodo.periodo', 'itemsPlanEvaluacion')->get();
+        
+        foreach ($planes as $plan) {
+            $carrera = $plan->carreraPeriodo->carrera->nombre ?? 'Carrera Desconocida';
+            $periodo = $plan->carreraPeriodo->periodo->codigo_periodo ?? 'Período Desconocido';
+            $key = "$carrera (Período: $periodo)";
+            
+            $variables = [];
+            $index = 1;
+            foreach ($plan->itemsPlanEvaluacion as $item) {
+                $variables['${item' . $index . '_nombre}'] = 'Ítem ' . $index . ': ' . $item->nombre_item;
+                $variables['${item' . $index . '_nota_sobre_20}'] = 'Nota sobre 20 del ítem ' . $index;
+                $variables['${item' . $index . '_ponderacion}'] = 'Ponderación (%) del ítem ' . $index;
+                $variables['${item' . $index . '_calificacion_ponderada}'] = 'Calificación ponderada del ítem ' . $index;
+                $index++;
+            }
+            $this->variablesPorPlan[$key] = $variables;
+        }
     }
 
     protected function verificarAcceso()
     {
         $user = auth()->user();
 
-        if (!$user || !$user->hasRole('Super Admin')) {
+        if (!$user || !\App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user)) {
             session()->flash('error', 'No tienes permisos para acceder a esta sección.');
             abort(403);
         }
@@ -150,8 +155,12 @@ class PlantillasActaWord extends Component
         ]);
 
         try {
-            // Guardar archivo en storage/plantillas-word
-            $path = $this->archivoWord->store('plantillas-word', 'public');
+            // Generar nombre amigable: Nombre_Plantilla_2024_10_23_14_30.docx
+            $extension = $this->archivoWord->getClientOriginalExtension();
+            $safeName = Str::slug($this->nombre) . '_' . now()->format('Y_m_d_H_i_s') . '.' . $extension;
+            
+            // Guardar archivo en storage/plantillas-word con el nuevo nombre
+            $path = $this->archivoWord->storeAs('plantillas-word', $safeName, 'public');
 
             // Crear registro en BD
             PlantillaActaWord::create([
@@ -207,6 +216,13 @@ class PlantillasActaWord extends Component
             return;
         }
 
+        // Verificar si la plantilla está siendo usada por alguna carrera/período
+        $enUso = CarrerasPeriodo::where('plantilla_acta_word_id', $plantilla->id)->exists();
+        if ($enUso) {
+            session()->flash('danger', 'No puedes eliminar esta plantilla porque está siendo usada por una o más Carreras/Períodos.');
+            return;
+        }
+
         // Eliminar archivo del storage
         if (Storage::disk('public')->exists($plantilla->archivo_path)) {
             Storage::disk('public')->delete($plantilla->archivo_path);
@@ -226,5 +242,17 @@ class PlantillasActaWord extends Component
         $this->descripcion = null;
         $this->archivoWord = null;
         $this->resetValidation();
+    }
+
+    public function descargarWord($id)
+    {
+        $plantilla = PlantillaActaWord::findOrFail($id);
+        
+        if (!Storage::disk('public')->exists($plantilla->archivo_path)) {
+            session()->flash('danger', 'El archivo no se encuentra en el servidor.');
+            return;
+        }
+
+        return Storage::disk('public')->download($plantilla->archivo_path);
     }
 }

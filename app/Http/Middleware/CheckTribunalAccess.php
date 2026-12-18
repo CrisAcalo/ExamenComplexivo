@@ -41,22 +41,16 @@ class CheckTribunalAccess
 
         // Verificación de acceso genérica si no se especifica gate
         if (!$gateName) {
-            // Super Admin siempre puede
-            if ($user->hasRole('Super Admin')) {
-                return $next($request);
+            // Super Admin, Administrador, Director o Apoyo
+            if ($tribunal->carrerasPeriodo) {
+                if (\App\Helpers\ContextualAuth::canAccessCarreraPeriodo($user, $tribunal->carrera_periodo_id)) {
+                    return $next($request);
+                }
             }
 
             // Verificar si es miembro del tribunal
             if ($tribunal->miembrosTribunales()->where('user_id', $user->id)->exists()) {
                 return $next($request);
-            }
-
-            // Verificar si es Director/Apoyo de la carrera-período
-            if ($tribunal->carrerasPeriodo) {
-                if (($user->hasRole('Director de Carrera') && $tribunal->carrerasPeriodo->director_id === $user->id) ||
-                    ($user->hasRole('Docente de Apoyo') && $tribunal->carrerasPeriodo->docente_apoyo_id === $user->id)) {
-                    return $next($request);
-                }
             }
         }
 

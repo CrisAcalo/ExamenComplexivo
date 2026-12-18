@@ -57,14 +57,11 @@ class PlantillaActaWord extends Model
     }
 
     /**
-     * Activar esta plantilla y desactivar las demás
+     * Activar esta plantilla (hacerla elegible)
      */
     public function activar()
     {
-        // Desactivar todas las demás plantillas
-        self::where('id', '!=', $this->id)->update(['activa' => false]);
-
-        // Activar esta plantilla
+        // Activar esta plantilla sin desactivar las demás
         $this->update(['activa' => true]);
     }
 }

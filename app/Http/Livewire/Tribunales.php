@@ -58,7 +58,9 @@ class Tribunales extends Component
     // Lista de laboratorios disponibles
     public $laboratoriosDisponibles = [
         'G301', 'G302', 'G303', 'G304', 'G305', 'G306',
-        'G401', 'G402', 'G403'
+        'G401', 'G402', 'G403', 'G404', 'G405',
+        'H301', 'H302', 'H303', 'H304', 'H305', 'H306',
+        'H401', 'H402', 'H403', 'H404', 'H405'
     ];
 
     // Nuevas propiedades para el flujo de tribunales plantilla
@@ -98,6 +100,8 @@ class Tribunales extends Component
     public $fechaImportacion;
     public $showImportarModal = false;
     public $mensajesImportacion = [];
+    public $previewData = [];
+    public $showPreview = false;
 
     /**
      * Actualizar la página cuando cambie el número de elementos por página
@@ -190,37 +194,45 @@ class Tribunales extends Component
             $rules['integrante2_id'] = "required|exists:users,id|different:presidente_id|different:integrante1_id";
         }
 
-        $rules['calificadoresGeneralesSeleccionados'] = 'array|max:3';
-        $rules['calificadoresGeneralesSeleccionados.*'] = ['nullable', 'exists:users,id', function ($attribute, $value, $fail) {
-            if ($value !== null) {
-                // Validar que no sea Director, Apoyo, Admin o miembro de tribunal
-                if ($value == $this->carreraPeriodo->director_id || $value == $this->carreraPeriodo->docente_apoyo_id) {
-                    $fail('El Director o Docente de Apoyo no pueden ser Calificadores Generales.');
-                    return;
-                }
-                $user = User::find($value);
-                if ($user && $user->hasRole('Super Admin')) {
-                    $fail('Un Super Admin no puede ser Calificador General.');
-                    return;
-                }
-                $esMiembroTribunal = MiembrosTribunal::join('tribunales', 'miembros_tribunales.tribunal_id', '=', 'tribunales.id')
-                    ->where('tribunales.carrera_periodo_id', $this->carreraPeriodoId)
-                    ->where('miembros_tribunales.user_id', $value)
-                    ->exists();
-                if ($esMiembroTribunal) {
-                    $fail('Este docente ya es miembro de un tribunal en este período/carrera y no puede ser Calificador General.');
-                    return;
-                }
+        $validCalificadorIds = $this->profesoresDisponiblesParaCalificadorGeneral ? $this->profesoresDisponiblesParaCalificadorGeneral->pluck('id')->implode(',') : '';
 
-                // Validar duplicados en la selección actual de calificadores
-                $count = collect($this->calificadoresGeneralesSeleccionados)->filter()->filter(function ($id) use ($value) {
-                    return $id == $value;
-                })->count();
-                if ($count > 1) {
-                    $fail('El profesor ' . ($user->name ?? '') . ' ya ha sido seleccionado como calificador general.');
+        $rules['calificadoresGeneralesSeleccionados'] = 'array|max:3';
+        $rules['calificadoresGeneralesSeleccionados.*'] = [
+            'nullable',
+            "in:{$validCalificadorIds}",
+            function ($attribute, $value, $fail) {
+                if ($value !== null) {
+                    // Validar que no sea Director, Apoyo, Admin o miembro de tribunal (mensajes específicos)
+                    if ($value == $this->carreraPeriodo->director_id || $value == $this->carreraPeriodo->docente_apoyo_id) {
+                        $fail('El Director o Docente de Apoyo no pueden ser Calificadores Generales.');
+                        return;
+                    }
+                    $user = User::find($value);
+                    if ($user && $user->hasRole('Super Admin')) {
+                        $fail('Un Super Admin no puede ser Calificador General.');
+                        return;
+                    }
+                    $esMiembroTribunal = MiembrosTribunal::join('tribunales', 'miembros_tribunales.tribunal_id', '=', 'tribunales.id')
+                        ->where('tribunales.carrera_periodo_id', $this->carreraPeriodoId)
+                        ->where('miembros_tribunales.user_id', $value)
+                        ->exists();
+                    if ($esMiembroTribunal) {
+                        $fail('Este docente ya es miembro de un tribunal en este período/carrera y no puede ser Calificador General.');
+                        return;
+                    }
+
+                    // Validar duplicados ignorando valores vacíos o nulos
+                    $count = collect($this->calificadoresGeneralesSeleccionados)->filter()->filter(function ($id) use ($value) {
+                        return $id == $value;
+                    })->count();
+                    
+                    if ($count > 1) {
+                        $fail('El profesor ' . ($user->name ?? '') . ' ya ha sido seleccionado en otra casilla.');
+                        return;
+                    }
                 }
             }
-        }];
+        ];
         return $rules;
     }
 
@@ -243,6 +255,8 @@ class Tribunales extends Component
             'integrante2_id.required' => 'Debe seleccionar el integrante 2.',
             'integrante2_id.different' => 'El integrante 2 no puede ser igual a otro miembro.',
             'calificadoresGeneralesSeleccionados.*.exists' => 'El profesor seleccionado como calificador general no es válido.',
+            'calificadoresGeneralesSeleccionados.*.in' => 'El profesor seleccionado no es un docente válido para este departamento.',
+            'calificadoresGeneralesSeleccionados.*.distinct' => 'Este profesor ya ha sido seleccionado en otra casilla.',
         ];
     }
 
@@ -312,8 +326,9 @@ class Tribunales extends Component
             ->whereNotNull('estudiante_id') // Asegurar que el estudiante_id no sea null
             ->pluck('estudiante_id')->toArray();
 
-        // Obtener todos los estudiantes que NO están en la lista de excluidos
-        $this->estudiantesDisponibles = Estudiante::whereNotIn('id', $estudiantesConTribunalIds)
+        // Obtener todos los estudiantes de esta carrera-período que NO están en la lista de excluidos
+        $this->estudiantesDisponibles = Estudiante::where('carrera_periodo_id', $this->carreraPeriodoId)
+            ->whereNotIn('id', $estudiantesConTribunalIds)
             ->orderBy('apellidos')->orderBy('nombres')->get();
     }    protected function loadPlanEvaluacionActivo()
     {
@@ -324,13 +339,14 @@ class Tribunales extends Component
 
     protected function loadCalificadoresGeneralesExistentes()
     {
-        $this->calificadoresGeneralesSeleccionados = [];
-        $calificadores = CalificadorGeneralCarreraPeriodo::where('carrera_periodo_id', $this->carreraPeriodoId)
-            ->pluck('user_id')->toArray();
+        $this->calificadoresGeneralesSeleccionados = [null, null, null];
+        $registros = CalificadorGeneralCarreraPeriodo::where('carrera_periodo_id', $this->carreraPeriodoId)->get();
 
-        // Llenar el array hasta 3 elementos, usando null si hay menos de 3 asignados
-        for ($i = 0; $i < 3; $i++) {
-            $this->calificadoresGeneralesSeleccionados[$i] = $calificadores[$i] ?? null;
+        foreach ($registros as $idx => $reg) {
+            $pos = (!is_null($reg->numero_casilla) && $reg->numero_casilla >= 0 && $reg->numero_casilla < 3) ? $reg->numero_casilla : $idx;
+            if ($pos < 3) {
+                $this->calificadoresGeneralesSeleccionados[$pos] = $reg->user_id;
+            }
         }
     }
 
@@ -744,44 +760,21 @@ class Tribunales extends Component
             return;
         }
 
-        // Validar solo los campos de calificadores
+        // Validar solo los campos de calificadores, reutilizando las reglas nativas
+        $rules = $this->rules();
         $this->validate([
-            'calificadoresGeneralesSeleccionados' => 'array|max:3',
-            'calificadoresGeneralesSeleccionados.*' => ['nullable', 'exists:users,id', function ($attribute, $value, $fail) {
-                if ($value !== null) {
-                    if ($value == $this->carreraPeriodo->director_id || $value == $this->carreraPeriodo->docente_apoyo_id) {
-                        $fail('El Director o Docente de Apoyo no pueden ser Calificadores Generales.');
-                        return;
-                    }
-                    $user = User::find($value);
-                    if ($user && $user->hasRole('Super Admin')) {
-                        $fail('Un Super Admin no puede ser Calificador General.');
-                        return;
-                    }
-                    $esMiembroTribunal = MiembrosTribunal::join('tribunales', 'miembros_tribunales.tribunal_id', '=', 'tribunales.id')
-                        ->where('tribunales.carrera_periodo_id', $this->carreraPeriodoId)
-                        ->where('miembros_tribunales.user_id', $value)
-                        ->exists();
-                    if ($esMiembroTribunal) {
-                        $fail('Este docente ya es miembro de un tribunal y no puede ser Calificador General.');
-                        return;
-                    }
-                    $count = collect($this->calificadoresGeneralesSeleccionados)->filter()->filter(fn($id) => $id == $value)->count();
-                    if ($count > 1) {
-                        $fail('El profesor ' . ($user->name ?? '') . ' ha sido seleccionado más de una vez.');
-                        return;
-                    }
-                }
-            }],
+            'calificadoresGeneralesSeleccionados' => $rules['calificadoresGeneralesSeleccionados'],
+            'calificadoresGeneralesSeleccionados.*' => $rules['calificadoresGeneralesSeleccionados.*'],
         ]);
 
         DB::transaction(function () {
             CalificadorGeneralCarreraPeriodo::where('carrera_periodo_id', $this->carreraPeriodoId)->delete();
-            foreach ($this->calificadoresGeneralesSeleccionados as $userId) {
+            foreach ($this->calificadoresGeneralesSeleccionados as $index => $userId) {
                 if (!empty($userId)) {
                     CalificadorGeneralCarreraPeriodo::create([
                         'carrera_periodo_id' => $this->carreraPeriodoId,
                         'user_id' => $userId,
+                        'numero_casilla' => $index,
                     ]);
                 }
             }
@@ -822,9 +815,12 @@ class Tribunales extends Component
         }
 
         if ($tieneCalificaciones) {
-            session()->flash('warning', 'Este tribunal no se puede eliminar porque ya tiene calificaciones registradas.');
-            $this->dispatchBrowserEvent('showFlashMessage');
-            return;
+            $isSuperAdmin = \App\Helpers\ContextualAuth::isSuperAdminOrAdmin(\Illuminate\Support\Facades\Auth::user());
+            if (!$isSuperAdmin) {
+                session()->flash('warning', 'Este tribunal no se puede eliminar porque ya tiene calificaciones registradas.');
+                $this->dispatchBrowserEvent('showFlashMessage');
+                return;
+            }
         }
 
         $this->tribunalAEliminar = $tribunal;
@@ -843,8 +839,27 @@ class Tribunales extends Component
 
         try {
             DB::transaction(function () {
-                // Los logs asociados al tribunal también se eliminarán por la cascada de la FK
-                $this->tribunalAEliminar->delete();
+                $tribunal = $this->tribunalAEliminar;
+
+                // 1. Eliminar documento del acta firmada si existe
+                if ($tribunal->acta_firmada_path) {
+                    \Illuminate\Support\Facades\Storage::disk('private')->delete($tribunal->acta_firmada_path);
+                }
+
+                // 2. Eliminar calificaciones registradas (MiembroCalificacion)
+                \App\Models\MiembroCalificacion::where('tribunal_id', $tribunal->id)->delete();
+                
+                // 3. Eliminar logs del tribunal
+                \App\Models\TribunalLog::where('tribunal_id', $tribunal->id)->delete();
+                
+                // 4. Eliminar comentarios del tribunal
+                \Illuminate\Support\Facades\DB::table('tribunal_comentarios')->where('tribunal_id', $tribunal->id)->delete();
+                
+                // 5. Eliminar miembros asignados al tribunal (MiembrosTribunal)
+                \App\Models\MiembrosTribunal::where('tribunal_id', $tribunal->id)->delete();
+
+                // 6. Finalmente eliminar el tribunal
+                $tribunal->delete();
             });
             session()->flash('success', 'Tribunal eliminado exitosamente.');
             $this->loadEstudiantesDisponibles();
@@ -933,10 +948,12 @@ class Tribunales extends Component
         $fechaHoraFinTribunal = \Carbon\Carbon::parse($tribunal->fecha . ' ' . $tribunal->hora_fin);
 
         if ($fechaHoraActual->greaterThan($fechaHoraFinTribunal)) {
-            session()->flash('warning', 'No se puede abrir el tribunal. La franja horaria ya ha finalizado (' .
-                $fechaHoraFinTribunal->format('d/m/Y H:i') . ').');
-            $this->dispatchBrowserEvent('showFlashMessage');
-            return;
+            $isSuperAdmin = \App\Helpers\ContextualAuth::isSuperAdminOrAdmin(\Illuminate\Support\Facades\Auth::user());
+            if (!$isSuperAdmin) {
+                session()->flash('warning', 'No se puede abrir el tribunal. La franja horaria ya ha finalizado (' . $fechaHoraFinTribunal->format('d/m/Y H:i') . ').');
+                $this->dispatchBrowserEvent('showFlashMessage');
+                return;
+            }
         }
 
         DB::transaction(function () use ($tribunal) {
@@ -982,8 +999,6 @@ class Tribunales extends Component
 
         // Filtrar para Miembros de Tribunal
         $this->profesoresParaTribunal = $baseProfesores->filter(function ($profesor) use ($idsCalificadoresGeneralesActuales) {
-            if ($profesor->id == $this->carreraPeriodo->director_id) return false;
-            if ($profesor->id == $this->carreraPeriodo->docente_apoyo_id) return false;
             if (in_array($profesor->id, $idsCalificadoresGeneralesActuales)) return false;
             return true;
         })->values();
@@ -1015,15 +1030,13 @@ class Tribunales extends Component
         $this->archivoImportacion = null;
         $this->fechaImportacion = null;
         $this->mensajesImportacion = [];
+        $this->previewData = [];
+        $this->showPreview = false;
         $this->resetErrorBag();
     }
 
-    /**
-     * Importa tribunales desde un archivo Excel
-     */
-    public function importarTribunales()
+    public function previsualizarTribunales()
     {
-        // Validar campos
         $this->validate([
             'archivoImportacion' => 'required|mimes:xlsx,xls,csv|max:10240', // Máximo 10MB
             'fechaImportacion' => 'required|date|after_or_equal:today',
@@ -1037,48 +1050,70 @@ class Tribunales extends Component
         ]);
 
         try {
-            // Crear instancia del importador
-            $import = new TribunalesImport($this->carreraPeriodoId, $this->fechaImportacion);
-
-            // Ejecutar importación
+            // Ejecutar en modo preview
+            $import = new TribunalesImport($this->carreraPeriodoId, $this->fechaImportacion, true);
             Excel::import($import, $this->archivoImportacion->getRealPath());
 
-            // Obtener resultados
+            $this->previewData = $import->getPreviewData();
+            $this->showPreview = true;
+            $this->mensajesImportacion = []; // Limpiar mensajes anteriores
+
+            // Si todos tienen errores, podemos mostrar un mensaje
+            $hayValidos = collect($this->previewData)->contains('is_valid', true);
+            if (!$hayValidos && count($this->previewData) > 0) {
+                session()->flash('warning', 'Ningún tribunal del archivo es válido para importar. Revise los errores.');
+            }
+        } catch (\Exception $e) {
+            session()->flash('error', 'Error al leer el archivo: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Importa tribunales desde un archivo Excel
+     */
+    public function importarTribunales()
+    {
+        if (!$this->showPreview || empty($this->previewData)) {
+            session()->flash('error', 'Debe previsualizar los datos antes de importar.');
+            return;
+        }
+
+        // Verificar que haya al menos un válido
+        $hayValidos = collect($this->previewData)->contains('is_valid', true);
+        if (!$hayValidos) {
+            session()->flash('error', 'No hay tribunales válidos para importar.');
+            return;
+        }
+
+        try {
+            // Ejecutar importación real (previewMode = false)
+            $import = new TribunalesImport($this->carreraPeriodoId, $this->fechaImportacion, false);
+            Excel::import($import, $this->archivoImportacion->getRealPath());
+
             $exitosos = $import->getExitosos();
             $errores = $import->getErrores();
 
-            // Preparar mensajes
             $this->mensajesImportacion = [
                 'exitosos' => $exitosos,
                 'errores' => $errores,
                 'total' => $exitosos + count($errores),
             ];
 
-            // Si hubo éxitos, mostrar mensaje
             if ($exitosos > 0) {
                 session()->flash('success', "Se importaron exitosamente {$exitosos} tribunal(es).");
-                $this->dispatchBrowserEvent('showFlashMessage');
             }
-
-            // Si solo hubo errores, mostrar error general
             if ($exitosos === 0 && count($errores) > 0) {
-                session()->flash('error', 'No se pudo importar ningún tribunal. Revise los errores a continuación.');
-                $this->dispatchBrowserEvent('showFlashMessage');
+                session()->flash('error', 'No se pudo importar ningún tribunal. Revise los errores.');
             }
-
-            // Si hubo éxitos y errores, mostrar advertencia
             if ($exitosos > 0 && count($errores) > 0) {
-                session()->flash('warning', "Se importaron {$exitosos} tribunal(es), pero " . count($errores) . " tribunal(es) tuvieron errores.");
-                $this->dispatchBrowserEvent('showFlashMessage');
+                session()->flash('warning', "Se importaron {$exitosos} tribunal(es), pero " . count($errores) . " tuvieron errores.");
             }
 
-            // Limpiar datos y recargar lista
-            $this->archivoImportacion = null;
+            $this->dispatchBrowserEvent('showFlashMessage');
 
-            // Si todos fueron exitosos, cerrar modal
-            if (count($errores) === 0) {
-                $this->cerrarModalImportacion();
-            }
+            // Limpiar todo después de importar
+            $this->cerrarModalImportacion();
+            $this->dispatchBrowserEvent('closeModalByName', ['modalName' => 'importarTribunalesModal']);
 
         } catch (\Exception $e) {
             session()->flash('error', 'Error al procesar el archivo: ' . $e->getMessage());

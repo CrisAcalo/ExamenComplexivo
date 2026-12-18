@@ -1,10 +1,8 @@
 *
 !.gitignore
 !logos/
+!logos/LOGO-ESPE_500.png
+!logos/LOGO-ESPE_lg.png
 !fondos/
-!iconos/
-!plantillas-word/
-!logos/**
-!fondos/**
-!iconos/**
-!plantillas-word/**
+!fondos/ESPE.png
+!fondos/sidebar.png

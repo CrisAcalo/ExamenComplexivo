@@ -52,7 +52,7 @@
                 <div class="col-md-6 text-end">
                     @php
                         $user = auth()->user();
-                        $canManageCarrerasPeriodos = $user->hasRole('Super Admin') && $user->hasPermissionTo('asignar carrera a periodo');
+                        $canManageCarrerasPeriodos = \App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user);
                     @endphp
                     @if($canManageCarrerasPeriodos)
                         <button data-bs-toggle="modal" data-bs-target="#createDataModal"
@@ -108,8 +108,7 @@
                         <div class="mt-auto">
                             <div class="d-grid gap-2">
                                 @php
-                                    // El Super Admin no debe ver la opción de tribunales ya que no se encarga de calificaciones
-                                    $canViewTribunales = !$user->hasRole('Super Admin');
+                                    $canViewTribunales = true;
                                 @endphp
 
                                 @if($canViewTribunales)
@@ -123,15 +122,25 @@
                                     <div class="btn-group" role="group">
                                         <button class="btn btn-outline-primary"
                                                 wire:click="edit({{ $periodoCarrera->id }})"
-                                                data-bs-toggle="modal" data-bs-target="#updateDataModal"
                                                 title="Editar asignación">
-                                            <i class="bi bi-pencil-square me-1"></i>Editar
+                                            <span wire:loading.remove wire:target="edit({{ $periodoCarrera->id }})">
+                                                <i class="bi bi-pencil-square me-1"></i>Editar
+                                            </span>
+                                            <span wire:loading wire:target="edit({{ $periodoCarrera->id }})">
+                                                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                Cargando...
+                                            </span>
                                         </button>
                                         <button class="btn btn-outline-danger"
                                                 wire:click="eliminar({{ $periodoCarrera->id }})"
-                                                data-bs-toggle="modal" data-bs-target="#deleteDataModal"
                                                 title="Eliminar asignación">
-                                            <i class="bi bi-trash me-1"></i>Eliminar
+                                            <span wire:loading.remove wire:target="eliminar({{ $periodoCarrera->id }})">
+                                                <i class="bi bi-trash me-1"></i>Eliminar
+                                            </span>
+                                            <span wire:loading wire:target="eliminar({{ $periodoCarrera->id }})">
+                                                <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                Cargando...
+                                            </span>
                                         </button>
                                     </div>
                                 @endif

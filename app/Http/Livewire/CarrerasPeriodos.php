@@ -13,6 +13,13 @@ class CarrerasPeriodos extends Component
 	protected $paginationTheme = 'bootstrap';
     public $selected_id, $keyWord, $carrera_id, $periodo_id, $docente_apoyo_id, $director_id;
 
+    protected $messages = [
+        'carrera_id.required' => 'La carrera es obligatoria.',
+        'periodo_id.required' => 'El periodo es obligatorio.',
+        'docente_apoyo_id.required' => 'El docente de apoyo es obligatorio.',
+        'director_id.required' => 'El director es obligatorio.',
+    ];
+
     public function render()
     {
 		$keyWord = '%'.$this->keyWord .'%';
@@ -37,6 +44,11 @@ class CarrerasPeriodos extends Component
 		$this->periodo_id = null;
 		$this->docente_apoyo_id = null;
 		$this->director_id = null;
+    }
+
+    public function updated($propertyName)
+    {
+        $this->resetErrorBag($propertyName);
     }
 
     public function store()
@@ -70,6 +82,8 @@ class CarrerasPeriodos extends Component
 		$this->periodo_id = $record-> periodo_id;
 		$this->docente_apoyo_id = $record-> docente_apoyo_id;
 		$this->director_id = $record-> director_id;
+        
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'updateDataModal']);
     }
 
     public function update()

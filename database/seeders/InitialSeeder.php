@@ -31,14 +31,14 @@ class InitialSeeder extends Seeder // O RolesAndPermissionsSeeder
         // --- 4. CREAR USUARIOS DE EJEMPLO Y ASIGNAR ROLES ---
 
         // Usuario Super Admin (ya lo creaste al inicio, solo nos aseguramos de que tenga el rol)
-        $superAdminUser = User::firstWhere('email', 'admin@admin.com');
+        $superAdminUser = User::firstWhere('email', 'admin@espe.edu.ec');
         if ($superAdminUser) {
             $superAdminUser->assignRole('Super Admin');
         } else {
             $superAdminUser = User::create([
                 'name' => 'Super Admin',
-                'email' => 'admin@admin.com',
-                'password' => Hash::make('password')
+                'email' => 'admin@espe.edu.ec',
+                'password' => \Illuminate\Support\Facades\Hash::make('password')
             ]);
             $superAdminUser->assignRole('Super Admin');
         }

@@ -23,15 +23,14 @@ use Dompdf\Options;
 class TribunalesPrincipal extends Component
 {
     use WithPagination;
+    use \App\Http\Livewire\Traits\TemplateEvaluatorTrait;
     protected $paginationTheme = 'bootstrap';
 
     public $searchTerm = '';
-    public $filtroEstado = 'PENDIENTES';
+    public $filtroEstado = 'TODOS';
     public $tribunalesActuales;
 
-    public function mount()
-    {
-    }
+    public function mount() {}
 
     public function exportarActaTribunal($tribunalId)
     {
@@ -71,6 +70,23 @@ class TribunalesPrincipal extends Component
                 return;
             }
 
+            // Obtener plantilla activa
+            $plantillaActiva = $tribunal->carrerasPeriodo->plantillaActaWord;
+
+            if (!$plantillaActiva) {
+                session()->flash('danger', 'Falta configurar una plantilla de acta para esta carrera en el período actual. Por favor, configure el Plan de Evaluación.');
+                $this->dispatchBrowserEvent('showFlashMessage');
+                return;
+            }
+
+            // Verificar que el archivo exista
+            $archivoPath = storage_path('app/public/' . $plantillaActiva->archivo_path);
+            if (!file_exists($archivoPath)) {
+                session()->flash('danger', 'El archivo de plantilla no existe en el servidor.');
+                $this->dispatchBrowserEvent('showFlashMessage');
+                return;
+            }
+
             $planEvaluacionActivo = null;
             if ($tribunal->carrerasPeriodo) {
                 $planEvaluacionActivo = PlanEvaluacion::with([
@@ -92,59 +108,237 @@ class TribunalesPrincipal extends Component
                 $notaFinalCalculadaDelTribunal = $datosCalculados['notaFinal'];
             }
 
-            $logoPath = public_path('storage/logos/LOGO-ESPE_500.png');
-            $logoBase64 = null;
-            if (file_exists($logoPath)) {
-                $logoData = file_get_contents($logoPath);
-                $logoBase64 = 'data:image/png;base64,' . base64_encode($logoData);
+            // Cargar plantilla con TemplateProcessor
+            $templateProcessor = new \PhpOffice\PhpWord\TemplateProcessor($archivoPath);
+
+            // Preparar datos del tribunal
+            $estudiante = $tribunal->estudiante;
+            $carrera = $tribunal->carrerasPeriodo->carrera ?? null;
+            $periodo = $tribunal->carrerasPeriodo->periodo ?? null;
+            $presidente = $tribunal->miembrosTribunales->where('status', 'PRESIDENTE')->first();
+            $integrante1 = $tribunal->miembrosTribunales->where('status', 'INTEGRANTE1')->first();
+            $integrante2 = $tribunal->miembrosTribunales->where('status', 'INTEGRANTE2')->first();
+            $director = $tribunal->carrerasPeriodo->director ?? null;
+
+            // Procesar nombre de carrera
+            $nombreCarrera = $carrera->nombre ?? 'N/A';
+            $nombreCarreraMayus = mb_strtoupper($nombreCarrera, 'UTF-8');
+            $partes = explode(' ', $nombreCarreraMayus);
+            if (count($partes) > 2) {
+                array_splice($partes, -2);
+            }
+            $nombreCarreraFinal = implode(' ', $partes);
+
+            // Variables Dinámicas por Ítem del Plan de Evaluación
+            $index = 1;
+
+            // Para mantener compatibilidad con actas antiguas (fallback)
+            $notaTeoricoSobre20 = 0;
+            $ponderacionTeorico = 0;
+            $calificacionTeoricoPonderada = 0;
+            $notaPracticoSobre20 = 0;
+            $ponderacionPractico = 0;
+            $calificacionPracticoPonderada = 0;
+
+            if (!empty($resumenNotasCalculadas)) {
+                foreach ($resumenNotasCalculadas as $itemResumen) {
+                    $itemNombre = $itemResumen['nombre_item'] ?? 'Ítem ' . $index;
+                    $itemNota = $itemResumen['nota_tribunal_sobre_20'] ?? 0;
+                    $itemPonderacion = $itemResumen['ponderacion_global'] ?? 0;
+                    $itemCalificacionPonderada = $itemResumen['puntaje_ponderado_item'] ?? 0;
+
+                    // Retrocompatibilidad para las dos primeras iteraciones según su tipo
+                    if ($itemResumen['tipo_item'] === 'NOTA_DIRECTA' && $ponderacionTeorico == 0) {
+                        $notaTeoricoSobre20 = $itemNota;
+                        $ponderacionTeorico = $itemPonderacion;
+                        $calificacionTeoricoPonderada = round($itemCalificacionPonderada, 2);
+                    } elseif ($itemResumen['tipo_item'] === 'RUBRICA_TABULAR' && $ponderacionPractico == 0) {
+                        $notaPracticoSobre20 = $itemNota;
+                        $ponderacionPractico = $itemPonderacion;
+                        $calificacionPracticoPonderada = round($itemCalificacionPonderada, 2);
+                    } elseif ($itemResumen['tipo_item'] === 'RUBRICA_COMPONENTE') {
+                        $ponderacionPractico += $itemPonderacion;
+                        $calificacionPracticoPonderada += round($itemCalificacionPonderada, 2);
+                    }
+
+                    $index++;
+                }
             }
 
-            $options = new Options();
-            $options->set('defaultFont', 'Arial');
-            $options->set('isHtml5ParserEnabled', true);
-            $options->set('isPhpEnabled', true);
-            $options->set('debugPng', false);
-            $options->set('debugKeepTemp', false);
-            $options->set('debugCss', false);
+            $notaComponenteTeorico = $calificacionTeoricoPonderada;
+            $notaComponentePractico = $calificacionPracticoPonderada;
+            $notaFinalVisual = array_sum(array_column($resumenNotasCalculadas ?? [], 'puntaje_ponderado_item'));
 
-            $dompdf = new Dompdf($options);
+            // Reemplazar variables usando el arreglo de datos planos para evaluación dinámica
+            $datosPlanos = [];
+            $datosPlanos['tribunal_id'] = $tribunal->id ?? 'N/A';
+            $datosPlanos['estudiante_nombre'] = $estudiante->nombres ?? 'N/A';
+            $datosPlanos['estudiante_apellidos'] = $estudiante->apellidos ?? 'N/A';
+            $datosPlanos['estudiante_cedula'] = $estudiante->cedula ?? 'N/A';
+            $datosPlanos['carrera_nombre'] = $nombreCarreraFinal;
+            $datosPlanos['carrera_modalidad'] = $carrera->modalidad ?? 'N/A';
+            $datosPlanos['periodo_codigo'] = $periodo->codigo_periodo ?? 'N/A';
 
-            try {
-                $html = view('pdfs.acta-tribunal', compact(
-                    'tribunal',
-                    'planEvaluacionActivo',
-                    'resumenNotasCalculadas',
-                    'todasLasCalificacionesDelTribunal',
-                    'notaFinalCalculadaDelTribunal',
-                    'logoBase64'
-                ))->render();
+            $fechaExamen = $tribunal->fecha ? \Carbon\Carbon::parse($tribunal->fecha) : \Carbon\Carbon::now();
+            $datosPlanos['fecha_examen'] = $fechaExamen->format('d/m/Y');
 
-                $html = mb_convert_encoding($html, 'HTML-ENTITIES', 'UTF-8');
+            $datosPlanos['presidente_nombre'] = $presidente ? $this->formatearNombreCompleto($presidente->user->name ?? '', $presidente->user->lastname ?? '') : 'N/A';
+            $datosPlanos['presidente_cedula'] = $presidente ? str_pad($presidente->user->cedula ?? '', 10, '0', STR_PAD_LEFT) : 'N/A';
+            $datosPlanos['integrante1_nombre'] = $integrante1 ? $this->formatearNombreCompleto($integrante1->user->name ?? '', $integrante1->user->lastname ?? '') : 'N/A';
+            $datosPlanos['integrante1_cedula'] = $integrante1 ? str_pad($integrante1->user->cedula ?? '', 10, '0', STR_PAD_LEFT) : 'N/A';
+            $datosPlanos['integrante2_nombre'] = $integrante2 ? $this->formatearNombreCompleto($integrante2->user->name ?? '', $integrante2->user->lastname ?? '') : 'N/A';
+            $datosPlanos['integrante2_cedula'] = $integrante2 ? str_pad($integrante2->user->cedula ?? '', 10, '0', STR_PAD_LEFT) : 'N/A';
+            $datosPlanos['director_nombre'] = $director ? $this->formatearNombreCompleto($director->name ?? '', $director->lastname ?? '') : 'N/A';
+            $datosPlanos['director_cedula'] = $director ? str_pad($director->cedula ?? '', 10, '0', STR_PAD_LEFT) : 'N/A';
 
-                $dompdf->loadHtml($html);
-                $dompdf->setPaper('A4', 'portrait');
-                $dompdf->render();
-            } catch (\Exception $renderError) {
-                throw new \Exception('Error al renderizar el PDF: ' . $renderError->getMessage());
+            $datosPlanos['nota_componente_teorico'] = number_format((float)$notaComponenteTeorico, 2, '.', '');
+            $datosPlanos['nota_componente_practico'] = number_format((float)$notaComponentePractico, 2, '.', '');
+            $notaExactaParaCalculo = round((float) $notaFinalVisual, 2);
+            $datosPlanos['nota_final'] = number_format((float)$notaFinalVisual, 2, '.', '');
+            $datosPlanos['nota_final_letras'] = $this->numeroALetrasConPunto($notaFinalVisual);
+            $datosPlanos['aprobado'] = $notaExactaParaCalculo >= 14 ? 'SÍ' : 'NO';
+            $datosPlanos['aprobado_si'] = $notaExactaParaCalculo >= 14 ? 'X' : '';
+            $datosPlanos['aprobado_no'] = $notaExactaParaCalculo < 14 ? 'X' : '';
+            \Illuminate\Support\Facades\Log::info('ACTA_DEBUG:', [
+                'notaFinalVisual' => $notaFinalVisual,
+                'notaExactaParaCalculo' => $notaExactaParaCalculo,
+                'aprobado_si' => $datosPlanos['aprobado_si'],
+                'aprobado_no' => $datosPlanos['aprobado_no']
+            ]);
+            $datosPlanos['fecha_actual'] = \Carbon\Carbon::now()->format('d/m/Y');
+
+            // Datos del estudiante
+            $datosPlanos['estudiante_id'] = $estudiante->ID_estudiante ?? 'N/A';
+            $datosPlanos['estudiante_nombre_completo'] = ($estudiante->apellidos ?? '') . ' ' . ($estudiante->nombres ?? '');
+
+            // Procesar nombre de carrera (eliminar últimas dos palabras como en la vista)
+            $datosPlanos['carrera_nombre_procesado'] = $nombreCarreraFinal;
+
+            // Fechas en diferentes formatos
+            $datosPlanos['fecha_examen_formato_completo'] = $fechaExamen->format('d/m/Y');
+            $datosPlanos['fecha_formato_barra'] = $fechaExamen->format('d/m/Y');
+            $datosPlanos['fecha_formato_mes_dia_ano'] = $fechaExamen->format('m/d/Y');
+
+            // Inyectar Variables Dinámicas
+            $index = 1;
+            if (!empty($resumenNotasCalculadas)) {
+                foreach ($resumenNotasCalculadas as $itemResumen) {
+                    $itemNombre = $itemResumen['nombre_item'] ?? 'Ítem ' . $index;
+                    $itemNota = $itemResumen['nota_tribunal_sobre_20'] ?? 0;
+                    $itemPonderacion = $itemResumen['ponderacion_global'] ?? 0;
+                    $itemCalificacionPonderada = $itemResumen['puntaje_ponderado_item'] ?? 0;
+
+                    // Llenar variables dinámicas
+                    $datosPlanos['item' . $index . '_nombre'] = $itemNombre;
+                    $datosPlanos['item' . $index . '_nota_sobre_20'] = number_format((float)$itemNota, 2, '.', '');
+                    $datosPlanos['item' . $index . '_ponderacion'] = $itemPonderacion;
+                    $datosPlanos['item' . $index . '_calificacion_ponderada'] = number_format((float)$itemCalificacionPonderada, 2, '.', '');
+
+                    $index++;
+                }
             }
+
+            // Rellenar variables vacías hasta el 5 para evitar variables huérfanas en Word
+            for ($i = $index; $i <= 5; $i++) {
+                $datosPlanos['item' . $i . '_nombre'] = 'N/A';
+                $datosPlanos['item' . $i . '_nota_sobre_20'] = '0.00';
+                $datosPlanos['item' . $i . '_ponderacion'] = 0;
+                $datosPlanos['item' . $i . '_calificacion_ponderada'] = '0.00';
+            }
+
+            // Variables de calificación detallada (retrocompatibles)
+            $datosPlanos['nota_teorico_sobre_20'] = number_format((float)$notaTeoricoSobre20, 2, '.', '');
+            $datosPlanos['ponderacion_teorico'] = $ponderacionTeorico;
+            $datosPlanos['calificacion_teorico_ponderada'] = number_format((float)$calificacionTeoricoPonderada, 2, '.', '');
+
+            $datosPlanos['nota_practico_sobre_20'] = number_format((float)$notaPracticoSobre20, 2, '.', '');
+            $datosPlanos['ponderacion_practico'] = $ponderacionPractico;
+            $datosPlanos['calificacion_practico_ponderada'] = number_format((float)$calificacionPracticoPonderada, 2, '.', '');
+
+            // Variables para componentes individuales de rúbrica
+            $componentesRubrica = [];
+            foreach ($resumenNotasCalculadas as $itemResumen) {
+                if ($itemResumen['tipo_item'] === 'RUBRICA_COMPONENTE') {
+                    $componentesRubrica[] = $itemResumen;
+                }
+            }
+
+            // Componente 1
+            if (isset($componentesRubrica[0])) {
+                $datosPlanos['componente1_nombre'] = 'Parte escrita (resolución del problema profesional / estudio de caso)';
+                $datosPlanos['componente1_nota'] = number_format((float)($componentesRubrica[0]['nota_tribunal_sobre_20'] ?? 0), 2, '.', '');
+                $datosPlanos['componente1_ponderacion'] = $componentesRubrica[0]['ponderacion_global'] ?? 0;
+                $datosPlanos['componente1_calificacion_ponderada'] = number_format((float)($componentesRubrica[0]['puntaje_ponderado_item'] ?? 0), 2, '.', '');
+            } else {
+                $datosPlanos['componente1_nombre'] = 'N/A';
+                $datosPlanos['componente1_nota'] = '0.00';
+                $datosPlanos['componente1_ponderacion'] = 0;
+                $datosPlanos['componente1_calificacion_ponderada'] = '0.00';
+            }
+
+            // Componente 2
+            if (isset($componentesRubrica[1])) {
+                $datosPlanos['componente2_nombre'] = 'Defensa / sustentación/ exposición oral';
+                $datosPlanos['componente2_nota'] = number_format((float)($componentesRubrica[1]['nota_tribunal_sobre_20'] ?? 0), 2, '.', '');
+                $datosPlanos['componente2_ponderacion'] = $componentesRubrica[1]['ponderacion_global'] ?? 0;
+                $datosPlanos['componente2_calificacion_ponderada'] = number_format((float)($componentesRubrica[1]['puntaje_ponderado_item'] ?? 0), 2, '.', '');
+            } else {
+                $datosPlanos['componente2_nombre'] = 'N/A';
+                $datosPlanos['componente2_nota'] = '0.00';
+                $datosPlanos['componente2_ponderacion'] = 0;
+                $datosPlanos['componente2_calificacion_ponderada'] = '0.00';
+            }
+
+            // Aquí procesamos dinámicamente y evaluamos operaciones antes de aplicar setValue
+            $this->procesarVariablesYExpresiones($templateProcessor, $datosPlanos);
 
             $nombreEstudiante = $tribunal->estudiante->nombres_completos_id ?? 'Estudiante';
             $nombreEstudiante = Str::slug($nombreEstudiante, '_');
             $fecha = $tribunal->fecha ? date('Y-m-d', strtotime($tribunal->fecha)) : date('Y-m-d');
-            $nombreArchivo = "acta_tribunal_{$nombreEstudiante}_{$fecha}.pdf";
+            $nombreArchivoWord = "acta_tribunal_{$nombreEstudiante}_{$fecha}.docx";
+            $nombreArchivoPdf = "acta_tribunal_{$nombreEstudiante}_{$fecha}.pdf";
 
-            $pdfContent = $dompdf->output();
-            $tempPath = storage_path('app/temp/' . $nombreArchivo);
+            // Guardar Word temporal
+            $tempWordPath = storage_path('app/temp/' . $nombreArchivoWord);
+            if (!file_exists(dirname($tempWordPath))) {
+                mkdir(dirname($tempWordPath), 0755, true);
+            }
+            $templateProcessor->saveAs($tempWordPath);
 
-            if (!file_exists(dirname($tempPath))) {
-                mkdir(dirname($tempPath), 0755, true);
+            $tempPdfPath = storage_path('app/temp/' . $nombreArchivoPdf);
+            $gotenbergUrl = config('services.gotenberg.url');
+
+            if (!empty($gotenbergUrl)) {
+                // Usar Gotenberg
+                $response = \Illuminate\Support\Facades\Http::attach(
+                    'files',
+                    file_get_contents($tempWordPath),
+                    'document.docx'
+                )->post(rtrim($gotenbergUrl, '/') . '/forms/libreoffice/convert');
+
+                if ($response->successful()) {
+                    file_put_contents($tempPdfPath, $response->body());
+                } else {
+                    throw new \Exception('Error de Gotenberg: ' . $response->status() . ' - ' . $response->body());
+                }
+            } else {
+                // Fallback a PHPWord
+                \PhpOffice\PhpWord\Settings::setPdfRendererPath(base_path('vendor/mpdf/mpdf'));
+                \PhpOffice\PhpWord\Settings::setPdfRendererName(\PhpOffice\PhpWord\Settings::PDF_RENDERER_MPDF);
+
+                $phpWord = \PhpOffice\PhpWord\IOFactory::load($tempWordPath);
+                $pdfWriter = \PhpOffice\PhpWord\IOFactory::createWriter($phpWord, 'PDF');
+                $pdfWriter->save($tempPdfPath);
             }
 
-            file_put_contents($tempPath, $pdfContent);
+            // Eliminar Word temporal
+            if (file_exists($tempWordPath)) {
+                unlink($tempWordPath);
+            }
 
             session()->flash('info', 'Acta generada exitosamente. Descargando...');
             $this->dispatchBrowserEvent('showFlashMessage');
-            $this->dispatchBrowserEvent('downloadFile', ['path' => $nombreArchivo]);
+            $this->dispatchBrowserEvent('downloadFile', ['path' => $nombreArchivoPdf]);
         } catch (\Exception $e) {
             session()->flash('danger', 'Error al generar el acta: ' . $e->getMessage());
             $this->dispatchBrowserEvent('showFlashMessage');
@@ -208,6 +402,7 @@ class TribunalesPrincipal extends Component
                 $califNotaDirecta = $calificacionesParaEsteItem
                     ->whereIn('user_id', array_filter([$directorId, $apoyoId]))
                     ->whereNull('criterio_id')
+                    ->sortByDesc('updated_at')
                     ->first();
 
                 if ($califNotaDirecta && is_numeric($califNotaDirecta->nota_obtenida_directa)) {
@@ -279,9 +474,9 @@ class TribunalesPrincipal extends Component
                     foreach ($itemPlan->rubricaPlantilla->componentesRubrica as $compR) {
                         $asignacionComp = $itemPlan->asignacionesCalificadorComponentes->firstWhere('componente_rubrica_id', $compR->id);
                         if ($asignacionComp && isset($notasRubricaPorGrupoCalificador[$asignacionComp->calificado_por][$compR->id])) {
-                            $notaComponenteSobre20 = ($notasRubricaPorGrupoCalificador[$asignacionComp->calificado_por][$compR->id] / $compR->ponderacion) * 20;
+                            $notaComponenteSobre20 = round(($notasRubricaPorGrupoCalificador[$asignacionComp->calificado_por][$compR->id] / $compR->ponderacion) * 20, 2);
                             $ponderacionComponenteEnActa = ($compR->ponderacion / 100) * $itemPlan->ponderacion_global;
-                            $puntajePonderadoComponente = ($notaComponenteSobre20 * $ponderacionComponenteEnActa) / 100;
+                            $puntajePonderadoComponente = round(($notaComponenteSobre20 * $ponderacionComponenteEnActa) / 100, 2);
 
                             $resumenNotasCalculadas[$itemPlan->id . '_comp_' . $compR->id] = [
                                 'nombre_item_plan' => $compR->nombre,
@@ -298,9 +493,10 @@ class TribunalesPrincipal extends Component
                 }
             }
 
+            $notaFinalItemCalculada = round((float) $notaFinalItemCalculada, 2);
             $resumenNotasCalculadas[$itemPlan->id]['nota_tribunal_sobre_20'] = $notaFinalItemCalculada;
             $resumenNotasCalculadas[$itemPlan->id]['puntaje_ponderado_item'] =
-                ($notaFinalItemCalculada * $itemPlan->ponderacion_global) / 100;
+                round(($notaFinalItemCalculada * $itemPlan->ponderacion_global) / 100, 2);
 
             $notaFinalCalculadaDelTribunal += $resumenNotasCalculadas[$itemPlan->id]['puntaje_ponderado_item'];
         }
@@ -344,6 +540,7 @@ class TribunalesPrincipal extends Component
                 $calificacionDelUsuarioParaItem = $todasLasMiembroCalificacion
                     ->where('item_plan_evaluacion_id', $itemPlan->id)
                     ->where('user_id', $calificadorUser->id)
+                    ->sortByDesc('updated_at')
                     ->first();
 
                 $todasLasCalificacionesDelTribunal[$calificadorUser->id]['calificaciones_por_item'][$itemPlan->id] =
@@ -374,6 +571,7 @@ class TribunalesPrincipal extends Component
 
             $calificacionCriterio = $calificacionesDelUsuario
                 ->where('criterio_id', $criterioR->id)
+                ->sortByDesc('updated_at')
                 ->first();
 
             if ($calificacionCriterio && $calificacionCriterio->opcionCalificacionElegida) {
@@ -451,7 +649,16 @@ class TribunalesPrincipal extends Component
             });
 
         $tribunalesConRoles = $tribunales->map(function ($tribunal) use ($user, $calificadorGeneralIds) {
-            $tribunal->tipoAsignacionUsuario = $this->determinarTipoAsignacion($tribunal, $user, $calificadorGeneralIds);
+            $tribunal->tiposAsignacionUsuario = $this->determinarTiposAsignacion($tribunal, $user, $calificadorGeneralIds);
+
+            $tribunal->esPresidente = false;
+            foreach ($tribunal->tiposAsignacionUsuario as $rol) {
+                if (strtolower($rol['descripcion']) === 'presidente') {
+                    $tribunal->esPresidente = true;
+                    break;
+                }
+            }
+
             return $tribunal;
         });
 
@@ -568,11 +775,12 @@ class TribunalesPrincipal extends Component
         return $tribunales->unique('id');
     }
 
-    private function determinarTipoAsignacion($tribunal, $user, $calificadorGeneralIds)
+    private function determinarTiposAsignacion($tribunal, $user, $calificadorGeneralIds)
     {
-        $miembroDirecto = $tribunal->miembrosTribunales->first();
-        if ($miembroDirecto) {
-            return [
+        $roles = [];
+
+        foreach ($tribunal->miembrosTribunales as $miembroDirecto) {
+            $roles[] = [
                 'tipo' => 'miembro_tribunal',
                 'descripcion' => ucwords(strtolower(str_replace('_', ' ', $miembroDirecto->status))),
                 'badge_class' => 'bg-primary'
@@ -580,7 +788,7 @@ class TribunalesPrincipal extends Component
         }
 
         if ($tribunal->carrerasPeriodo->director_id == $user->id) {
-            return [
+            $roles[] = [
                 'tipo' => 'director',
                 'descripcion' => 'Director de Carrera',
                 'badge_class' => 'bg-success'
@@ -588,7 +796,7 @@ class TribunalesPrincipal extends Component
         }
 
         if ($tribunal->carrerasPeriodo->docente_apoyo_id == $user->id) {
-            return [
+            $roles[] = [
                 'tipo' => 'apoyo',
                 'descripcion' => 'Docente de Apoyo',
                 'badge_class' => 'bg-info text-dark'
@@ -596,18 +804,22 @@ class TribunalesPrincipal extends Component
         }
 
         if (in_array($tribunal->carrera_periodo_id, $calificadorGeneralIds)) {
-            return [
+            $roles[] = [
                 'tipo' => 'calificador_general',
                 'descripcion' => 'Calificador General',
                 'badge_class' => 'bg-warning text-dark'
             ];
         }
 
-        return [
-            'tipo' => 'no_definido',
-            'descripcion' => 'No Definido',
-            'badge_class' => 'bg-secondary'
-        ];
+        if (empty($roles)) {
+            $roles[] = [
+                'tipo' => 'no_definido',
+                'descripcion' => 'No Definido',
+                'badge_class' => 'bg-secondary'
+            ];
+        }
+
+        return $roles;
     }
 
     private function determinarEstadoTribunalOptimizado($tribunal, $user, $planes, $calificadorGeneralIds, $calificacionesUsuario)
@@ -751,5 +963,127 @@ class TribunalesPrincipal extends Component
         }
 
         return 'PENDIENTE';
+    }
+    private function formatearNombreCompleto($name, $lastname): string
+    {
+        $name = trim($name ?? '');
+        $lastname = trim($lastname ?? '');
+
+        if (empty($lastname)) return $name;
+        if (empty($name)) return $lastname;
+
+        if (str_contains(strtoupper($name), strtoupper($lastname))) {
+            return $name; // El apellido ya está incluido en el nombre
+        }
+
+        return $name . ' ' . $lastname;
+    }
+
+    private function numeroALetrasConPunto($numero): string
+    {
+        $parteEntera = floor($numero);
+        $parteDecimal = round(($numero - $parteEntera) * 100);
+
+        $textoEntera = $this->convertir0a99($parteEntera);
+        $textoDecimal = $this->convertir0a99($parteDecimal);
+
+        return number_format($numero, 2) . ' ' . $textoEntera . ' PUNTO ' . $textoDecimal;
+    }
+
+    private function convertir0a99($num): string
+    {
+        $num = (int)$num;
+        $unidades = ['', 'UNO', 'DOS', 'TRES', 'CUATRO', 'CINCO', 'SEIS', 'SIETE', 'OCHO', 'NUEVE', 'DIEZ', 'ONCE', 'DOCE', 'TRECE', 'CATORCE', 'QUINCE', 'DIECISÉIS', 'DIECISIETE', 'DIECIOCHO', 'DIECINUEVE'];
+        $decenas = ['', '', 'VEINTE', 'TREINTA', 'CUARENTA', 'CINCUENTA', 'SESENTA', 'SETENTA', 'OCHENTA', 'NOVENTA'];
+
+        if ($num === 0) return 'CERO';
+        if ($num < 20) return $unidades[$num];
+        if ($num === 20) return 'VEINTE';
+        if ($num < 30) return 'VEINTI' . $unidades[$num - 20];
+
+        $decena = floor($num / 10);
+        $unidad = $num % 10;
+
+        if ($unidad === 0) return $decenas[$decena];
+        return $decenas[$decena] . ' Y ' . $unidades[$unidad];
+    }
+
+    public function cerrarTribunal($tribunalId)
+    {
+        $tribunal = \App\Models\Tribunale::find($tribunalId);
+        if (!$tribunal) return;
+
+        $user = \Illuminate\Support\Facades\Auth::user();
+        if (!\App\Helpers\ContextualAuth::isPresidentOfTribunal($user, $tribunalId)) {
+            session()->flash('danger', 'Solo el Presidente del tribunal puede cerrarlo desde esta vista.');
+            $this->dispatchBrowserEvent('showFlashMessage');
+            return;
+        }
+
+        if ($tribunal->estado === 'CERRADO') {
+            session()->flash('info', 'El tribunal ya está cerrado.');
+            $this->dispatchBrowserEvent('showFlashMessage');
+            return;
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($tribunal, $user) {
+            $tribunal->update(['estado' => 'CERRADO']);
+
+            \App\Models\TribunalLog::create([
+                'tribunal_id' => $tribunal->id,
+                'user_id' => $user->id,
+                'accion' => 'CIERRE_TRIBUNAL',
+                'descripcion' => 'Tribunal cerrado por el Presidente. No se permitirán más modificaciones ni evaluaciones.',
+                'datos_antiguos' => ['estado' => 'ABIERTO'],
+                'datos_nuevos' => ['estado' => 'CERRADO']
+            ]);
+        });
+
+        session()->flash('success', 'Tribunal cerrado exitosamente. Ya puede exportar el acta.');
+        $this->dispatchBrowserEvent('showFlashMessage');
+    }
+
+    public function abrirTribunal($tribunalId)
+    {
+        $tribunal = \App\Models\Tribunale::find($tribunalId);
+        if (!$tribunal) return;
+
+        $user = \Illuminate\Support\Facades\Auth::user();
+        if (!\App\Helpers\ContextualAuth::isPresidentOfTribunal($user, $tribunalId)) {
+            session()->flash('danger', 'Solo el Presidente del tribunal puede abrirlo desde esta vista.');
+            $this->dispatchBrowserEvent('showFlashMessage');
+            return;
+        }
+
+        if ($tribunal->estado === 'ABIERTO') {
+            session()->flash('info', 'El tribunal ya está abierto.');
+            $this->dispatchBrowserEvent('showFlashMessage');
+            return;
+        }
+
+        $fechaHoraActual = now();
+        $fechaHoraFinTribunal = \Carbon\Carbon::parse($tribunal->fecha . ' ' . $tribunal->hora_fin);
+
+        if ($fechaHoraActual->greaterThan($fechaHoraFinTribunal)) {
+            session()->flash('warning', 'No se puede abrir el tribunal. La franja horaria ya ha finalizado (' . $fechaHoraFinTribunal->format('d/m/Y H:i') . ').');
+            $this->dispatchBrowserEvent('showFlashMessage');
+            return;
+        }
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($tribunal, $user) {
+            $tribunal->update(['estado' => 'ABIERTO']);
+
+            \App\Models\TribunalLog::create([
+                'tribunal_id' => $tribunal->id,
+                'user_id' => $user->id,
+                'accion' => 'APERTURA_TRIBUNAL',
+                'descripcion' => 'Tribunal abierto por el Presidente. Se permiten modificaciones y evaluaciones.',
+                'datos_antiguos' => ['estado' => 'CERRADO'],
+                'datos_nuevos' => ['estado' => 'ABIERTO']
+            ]);
+        });
+
+        session()->flash('success', 'Tribunal abierto exitosamente.');
+        $this->dispatchBrowserEvent('showFlashMessage');
     }
 }

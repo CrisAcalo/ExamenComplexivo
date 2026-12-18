@@ -58,21 +58,23 @@
                             @enderror
                         </div>
 
-                        @can('gestionar usuarios')
+                        @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
                             <div class="col-12">
                                 <label for="departamento_id" class="form-label fw-semibold">Departamento (Opcional)</label>
-                                <select wire:model="departamento_id" class="form-select @error('departamento_id') is-invalid @enderror" id="departamento_id">
+                                <x-searchable-select wire:model="departamento_id" class="border-start-0 @error('departamento_id') is-invalid @enderror" id="departamento_id" placeholder="Sin departamento asignado">
                                     <option value="">Sin departamento asignado</option>
                                     @foreach($departamentosDisponibles as $depto)
                                         <option value="{{ $depto->id }}">{{ $depto->nombre }}</option>
                                     @endforeach
-                                </select>
-                                <small class="text-muted">Asignar departamento solo para docentes</small>
+                                </x-searchable-select>
+                                <small class="text-muted d-block mt-1">Asignar departamento solo para docentes</small>
                                 @error('departamento_id')
-                                    <span class="error invalid-feedback" role="alert">{{ $message }}</span>
+                                    <div class="text-danger small mt-1">
+                                        <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                                    </div>
                                 @enderror
                             </div>
-                        @endcan
+                        @endif
 
                         <div class="col-md-6">
                             <label for="password" class="form-label fw-semibold">Contraseña</label>
@@ -105,7 +107,7 @@
         </div>
     </div>
 
-    @can('gestionar roles y permisos')
+    @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
         <div class="card shadow-sm border-0">
             <div class="card-header py-3" style="background-color: #f8f9fa; border-bottom: 2px solid #2d7a5f;">
                 <h5 class="mb-0 fw-bold" style="color: #2d7a5f;">
@@ -179,6 +181,6 @@
                 </form>
             </div>
         </div>
-    @endcan
+    @endif
     {{-- Los usuarios normales NO ven la sección de roles en su propio perfil --}}
 </div>

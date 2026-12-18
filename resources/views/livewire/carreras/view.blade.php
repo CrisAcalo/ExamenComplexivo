@@ -22,14 +22,14 @@
                         </p>
                     </div>
                 </div>
-                @can('gestionar carreras')
+                @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
                     <button class="btn btn-lg text-white" data-bs-toggle="modal" data-bs-target="#createDataModal"
                             style="border: 2px solid white; background: transparent; transition: all 0.3s ease;"
                             onmouseover="this.style.background='rgba(255,255,255,0.2)'"
                             onmouseout="this.style.background='transparent'">
                         <i class="bi bi-plus-circle me-2"></i>Agregar Nueva Carrera
                     </button>
-                @endcan
+                @endif
             </div>
         </div>
     </div>
@@ -123,24 +123,30 @@
                                         </td>
                                         <td class="text-center">
                                             <div class="btn-group btn-group-sm" role="group">
-                                                @can('gestionar carreras')
+                                                @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
                                                     <button class="btn btn-outline-primary"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#updateDataModal"
                                                             wire:click="edit({{ $row->id }})"
                                                             title="Editar">
-                                                        <i class="bi bi-pencil-square"></i>
+                                                        <span wire:loading.remove wire:target="edit({{ $row->id }})">
+                                                            <i class="bi bi-pencil-square"></i>
+                                                        </span>
+                                                        <span wire:loading wire:target="edit({{ $row->id }})">
+                                                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                        </span>
                                                     </button>
                                                     <button class="btn btn-outline-danger"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#deleteDataModal"
                                                             wire:click="eliminar({{ $row->id }})"
                                                             title="Eliminar">
-                                                        <i class="bi bi-trash"></i>
+                                                        <span wire:loading.remove wire:target="eliminar({{ $row->id }})">
+                                                            <i class="bi bi-trash"></i>
+                                                        </span>
+                                                        <span wire:loading wire:target="eliminar({{ $row->id }})">
+                                                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                        </span>
                                                     </button>
                                                 @else
                                                     <span class="badge bg-secondary">Solo lectura</span>
-                                                @endcan
+                                                @endif
                                             </div>
                                         </td>
                                     </tr>

@@ -1,4 +1,4 @@
-@can('gestionar periodos')
+@if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
     <!-- Modal: Crear Nuevo Período -->
     <div wire:ignore.self class="modal fade" id="createDataModal" data-bs-backdrop="static" tabindex="-1"
          aria-labelledby="createDataModalLabel" aria-hidden="true">
@@ -290,4 +290,4 @@
             @endif
         </div>
     </div>
-@endcan
+@endif

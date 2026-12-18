@@ -1,0 +1,34 @@
+# Solo las entradas necesarias para construir la aplicación.
+*
+!app/
+!artisan
+!bootstrap/
+!composer.json
+!composer.lock
+!config/
+!database/
+!docker/
+!lang/
+!package.json
+!package-lock.json
+!public/
+!resources/
+!routes/
+!vite.config.js
+
+bootstrap/cache/*
+public/build
+public/hot
+public/storage
+**/.env
+**/.env.*
+**/*.sql
+**/*.sqlite*
+**/*.log
+**/.gitignore
+
+# Recursos institucionales. Nunca incluir documentos subidos ni archivos temporales.
+!storage/app/public/fondos/ESPE.png
+!storage/app/public/fondos/sidebar.png
+!storage/app/public/logos/LOGO-ESPE_500.png
+!storage/app/public/logos/LOGO-ESPE_lg.png

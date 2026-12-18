@@ -23,7 +23,7 @@ class Roles extends Component
     public function mount()
     {
         // Verificar autorización al montar el componente
-        if (!auth()->user()->can('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             abort(403, 'No tienes permisos para gestionar roles y permisos.');
         }
 
@@ -34,7 +34,7 @@ class Roles extends Component
     public function render()
     {
         // Verificar autorización en cada render
-        if (!auth()->user()->can('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             abort(403, 'No tienes permisos para gestionar roles y permisos.');
         }
 
@@ -72,7 +72,7 @@ class Roles extends Component
     public function store()
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para crear roles.');
             return;
         }
@@ -93,7 +93,7 @@ class Roles extends Component
     public function edit($id)
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para editar roles.');
             return;
         }
@@ -102,12 +102,14 @@ class Roles extends Component
         $this->selected_id = $id;
         $this->name = $record->name;
         $this->guard_name = $record->guard_name;
+        
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'updateDataModal']);
     }
 
     public function permisosBusqueda($id)
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para gestionar permisos de roles.');
             return;
         }
@@ -118,12 +120,14 @@ class Roles extends Component
         $this->guard_name = $role->guard_name;
         $this->permisos = Permission::all();
         $this->permisosSeleccionados = $role->permissions->pluck('id')->toArray();
+        
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'updatePermisionsModal']);
     }
 
     public function update()
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para actualizar roles.');
             return;
         }
@@ -146,7 +150,7 @@ class Roles extends Component
     public function destroy($id)
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para eliminar roles.');
             return;
         }
@@ -169,7 +173,7 @@ class Roles extends Component
     public function editPermisionsId($id) //Funcion para editar los permisos a un rol
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para editar permisos de roles.');
             return;
         }
@@ -183,11 +187,12 @@ class Roles extends Component
     public function eliminar($id)
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para eliminar roles.');
             return;
         }
 
         $this->rolEncontrado = Role::findById($id);
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'deleteDataModal']);
     }
 }

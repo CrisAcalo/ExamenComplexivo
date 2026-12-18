@@ -49,12 +49,12 @@ Route::middleware('auth')->group(function () {
     })->name('dismiss.password.reminder');
 
     // === ROLES & PERMISOS (Solo Super Admin) ===
-    Route::middleware(['permission:gestionar roles y permisos'])->prefix('roles')->namespace('Roles')->name('roles.')->group(function () {
+    Route::prefix('roles')->namespace('Roles')->name('roles.')->group(function () {
         Route::view('/', 'livewire.roles.index');
         Route::put('/updatePermisos/{id}', [RolController::class, 'updatePermisos'])->name('updatePermisos');
     });
 
-    Route::middleware(['permission:gestionar roles y permisos'])->prefix('permissions')->namespace('Permissions')->name('permissions.')->group(function () {
+    Route::prefix('permissions')->namespace('Permissions')->name('permissions.')->group(function () {
         Route::view('/', 'livewire.permissions.index');
     });
 
@@ -64,12 +64,12 @@ Route::middleware('auth')->group(function () {
         Route::view('/', 'livewire.users.index');
         Route::get('/profile/{id}', [UserController::class, 'profile'])->name('profile');
         // Solo Super Admin puede cambiar roles
-        Route::middleware(['permission:gestionar roles y permisos'])->put('/updateRoles/{id}', [UserController::class, 'updateRoles'])->name('updateRoles');
+        Route::put('/updateRoles/{id}', [UserController::class, 'updateRoles'])->name('updateRoles');
         Route::get('/exitImpersonate/', [UserController::class, 'exitImpersonate'])->name('exitImpersonate');
     });
 
     // === CARRERAS (Super Admin y Administrador) ===
-    Route::middleware(['permission:gestionar carreras'])->prefix('carreras')->namespace('Carreras')->name('carreras.')->group(function () {
+    Route::prefix('carreras')->namespace('Carreras')->name('carreras.')->group(function () {
         Route::view('/', 'livewire.carreras.index');
     });
 
@@ -107,15 +107,13 @@ Route::middleware('auth')->group(function () {
     });
 
     // === ACTAS FIRMADAS ===
-    // Para presidentes de tribunales - subir actas firmadas
-    Route::middleware(['permission:subir acta firmada mi tribunal (presidente)'])->group(function () {
-        Route::view('/actas-firmadas', 'livewire.actas-firmadas.index')->name('actas-firmadas.index');
-    });
+    // Gestión centralizada de actas firmadas (Super Admin, Directores, Presidentes)
+    Route::view('/actas-firmadas', 'livewire.actas-firmadas.index')->name('actas-firmadas.index');
 
-    // Para directores y docentes de apoyo - descargar actas firmadas
-    Route::middleware(['permission:descargar actas firmadas'])->group(function () {
-        Route::view('/actas-firmadas-descarga', 'livewire.actas-firmadas-descarga.index')->name('actas-firmadas-descarga.index');
-    });
+    // === IMPERSONATE ===
+    Route::get('/impersonate/leave', [\App\Http\Controllers\ImpersonateController::class, 'leave'])->name('impersonate.leave');
+    Route::get('/impersonate/{user}', [\App\Http\Controllers\ImpersonateController::class, 'impersonate'])->name('impersonate');
+
 
     // === PLANES DE EVALUACIÓN (Contextual según carrera-período) ===
     Route::prefix('planes-evaluacion')->name('planes_evaluacion.')->group(function () {
@@ -124,8 +122,36 @@ Route::middleware('auth')->group(function () {
     });
 
     // === PLANTILLAS DE ACTA WORD (Solo Super Admin) ===
-    Route::middleware(['role:Super Admin'])->prefix('plantillas-acta-word')->name('plantillas_acta_word.')->group(function () {
+    Route::prefix('plantillas-acta-word')->name('plantillas_acta_word.')->group(function () {
         Route::view('/', 'livewire.plantillas-acta-word.index')->name('index');
+        
+        Route::get('/preview/{id}', function ($id) {
+            $plantilla = \App\Models\PlantillaActaWord::findOrFail($id);
+            $archivoPath = storage_path('app/public/' . $plantilla->archivo_path);
+            
+            if (!file_exists($archivoPath)) {
+                abort(404, 'El archivo de plantilla no existe en el servidor.');
+            }
+
+            $gotenbergUrl = env('GOTENBERG_URL', 'http://localhost:3000');
+            
+            try {
+                $response = \Illuminate\Support\Facades\Http::attach(
+                    'files', file_get_contents($archivoPath), basename($archivoPath)
+                )->post("{$gotenbergUrl}/forms/libreoffice/convert");
+
+                if ($response->successful()) {
+                    return response($response->body(), 200, [
+                        'Content-Type' => 'application/pdf',
+                        'Content-Disposition' => 'inline; filename="' . Str::slug($plantilla->nombre) . '.pdf"'
+                    ]);
+                }
+                
+                abort(500, 'Error al convertir la plantilla a PDF con Gotenberg. Asegúrese de que el servicio esté corriendo.');
+            } catch (\Exception $e) {
+                abort(500, 'No se pudo conectar con el servidor Gotenberg para la previsualización.');
+            }
+        })->name('preview');
     });
 
     // Ruta para descargar archivos PDF temporales

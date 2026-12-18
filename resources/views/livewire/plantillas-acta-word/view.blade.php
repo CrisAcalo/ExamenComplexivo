@@ -23,12 +23,20 @@
                     </div>
                 </div>
                 <div>
-                    <button data-bs-toggle="modal" data-bs-target="#uploadModal" class="btn btn-lg text-white"
-                            style="border: 2px solid white; background: transparent; transition: all 0.3s ease;"
-                            onmouseover="this.style.background='rgba(255,255,255,0.2)'"
-                            onmouseout="this.style.background='transparent'">
-                        <i class="bi bi-cloud-upload me-2"></i>Subir Plantilla Word
-                    </button>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-lg text-white" onclick="window.dispatchEvent(new Event('openVariablesModal'))"
+                                style="border: 2px solid white; background: transparent; transition: all 0.3s ease;"
+                                onmouseover="this.style.background='rgba(255,255,255,0.2)'"
+                                onmouseout="this.style.background='transparent'">
+                            <i class="bi bi-info-circle me-2"></i>Ver Variables
+                        </button>
+                        <button data-bs-toggle="modal" data-bs-target="#uploadModal" class="btn btn-lg text-white"
+                                style="border: 2px solid white; background: transparent; transition: all 0.3s ease;"
+                                onmouseover="this.style.background='rgba(255,255,255,0.2)'"
+                                onmouseout="this.style.background='transparent'">
+                            <i class="bi bi-cloud-upload me-2"></i>Subir Plantilla Word
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -108,6 +116,17 @@
                                         </td>
                                         <td class="text-center">
                                             <div class="btn-group" role="group">
+                                                <button type="button"
+                                                   class="btn btn-sm btn-info text-white"
+                                                   title="Previsualizar PDF"
+                                                   onclick="openPreviewModal('{{ route('plantillas_acta_word.preview', $plantilla->id) }}', '{{ addslashes($plantilla->nombre) }}')">
+                                                    <i class="bi bi-file-pdf"></i>
+                                                </button>
+                                                <button wire:click="descargarWord({{ $plantilla->id }})"
+                                                        class="btn btn-sm btn-primary"
+                                                        title="Descargar Word original">
+                                                    <i class="bi bi-cloud-download"></i>
+                                                </button>
                                                 @if(!$plantilla->activa)
                                                     <button wire:click="activar({{ $plantilla->id }})"
                                                             class="btn btn-sm btn-success"

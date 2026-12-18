@@ -117,19 +117,12 @@ class ContextualAuth
      */
     public static function canManageEstudiantesInCarreraPeriodo(User $user, $carreraPeriodoId): bool
     {
-        // Permisos globales
-        if (self::isSuperAdminOrAdmin($user) &&
-            $user->can('gestionar estudiantes')) {
+        if (self::isSuperAdminOrAdmin($user)) {
             return true;
         }
 
-        // Permisos contextuales para Director y Docente de Apoyo
-        if ((self::isDirectorOf($user, $carreraPeriodoId)) ||
-            (self::isApoyoOf($user, $carreraPeriodoId))) {
-            return $user->can('ver listado estudiantes');
-        }
-
-        return false;
+        return self::isDirectorOf($user, $carreraPeriodoId) ||
+               self::isApoyoOf($user, $carreraPeriodoId);
     }
 
     /**
@@ -137,19 +130,12 @@ class ContextualAuth
      */
     public static function canManageRubricasInCarreraPeriodo(User $user, $carreraPeriodoId): bool
     {
-        // Permisos globales
-        if (self::isSuperAdminOrAdmin($user) &&
-            ($user->can('gestionar rubricas') || $user->can('gestionar plantillas rubricas'))) {
+        if (self::isSuperAdminOrAdmin($user)) {
             return true;
         }
 
-        // Permisos contextuales para Director y Docente de Apoyo
-        if ((self::isDirectorOf($user, $carreraPeriodoId)) ||
-            (self::isApoyoOf($user, $carreraPeriodoId))) {
-            return $user->can('ver rubricas');
-        }
-
-        return false;
+        return self::isDirectorOf($user, $carreraPeriodoId) ||
+               self::isApoyoOf($user, $carreraPeriodoId);
     }
 
     /**
@@ -157,19 +143,12 @@ class ContextualAuth
      */
     public static function canManageTribunalesInCarreraPeriodo(User $user, $carreraPeriodoId): bool
     {
-        // Permisos globales
-        if (self::isSuperAdminOrAdmin($user) &&
-            $user->can('ver listado tribunales')) {
+        if (self::isSuperAdminOrAdmin($user)) {
             return true;
         }
 
-        // Permisos contextuales para Director y Docente de Apoyo
-        if ((self::isDirectorOf($user, $carreraPeriodoId)) ||
-            (self::isApoyoOf($user, $carreraPeriodoId))) {
-            return $user->can('ver listado tribunales');
-        }
-
-        return false;
+        return self::isDirectorOf($user, $carreraPeriodoId) ||
+               self::isApoyoOf($user, $carreraPeriodoId);
     }
 
     /**

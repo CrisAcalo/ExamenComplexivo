@@ -427,14 +427,13 @@ class Create extends Component
         $user = auth()->user();
 
         // Verificar si tiene permisos globales para gestionar rúbricas
-        if (Gate::allows('gestionar rubricas')) {
+        if (ContextualAuth::isSuperAdminOrAdmin($user)) {
             return true;
         }
 
         // Verificar si es Director o Docente de Apoyo con permisos contextuales
         $userContext = ContextualAuth::getUserContextInfo($user);
-        if (($userContext['carreras_director']->isNotEmpty() || $userContext['carreras_apoyo']->isNotEmpty()) &&
-            Gate::allows('ver rubricas')) {
+        if ($userContext['carreras_director']->isNotEmpty() || $userContext['carreras_apoyo']->isNotEmpty()) {
             return true;
         }
 

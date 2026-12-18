@@ -98,4 +98,20 @@ class ProfesoresImport implements ToCollection, WithHeadingRow, WithValidation, 
         }
         return strstr($email, '@', true);
     }
+
+    /**
+     * Mensajes de validación personalizados.
+     */
+    public function customValidationMessages()
+    {
+        return [
+            'cedula.numeric' => 'La columna CÉDULA debe ser numérica.',
+            'cedula.unique' => 'La cédula :input ya existe en la base de datos.',
+            'apellidos.required' => 'La columna APELLIDOS es obligatoria.',
+            'nombres.required' => 'La columna NOMBRES es obligatoria.',
+            'correo.required' => 'La columna CORREO es obligatoria.',
+            'correo.email' => 'El valor en la columna CORREO no es un email válido.',
+            'correo.unique' => 'El correo :input ya existe en la base de datos.',
+        ];
+    }
 }

@@ -32,7 +32,8 @@
                     @else
                         @php
                             $fechaHoraFin = \Carbon\Carbon::parse($tribunal->fecha . ' ' . $tribunal->hora_fin);
-                            $yaFinalizo = now()->greaterThan($fechaHoraFin);
+                            $isSuperAdmin = \App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user());
+                            $yaFinalizo = now()->greaterThan($fechaHoraFin) && !$isSuperAdmin;
                         @endphp
                         @if($yaFinalizo)
                             <button class="btn btn-sm btn-outline-secondary" disabled
@@ -111,46 +112,58 @@
                         <label for="presidente_id_edit" class="form-label fw-semibold">
                             <i class="bi bi-person-badge me-1"></i>Presidente
                         </label>
-                        <select wire:model.defer="presidente_id" id="presidente_id_edit"
-                            class="form-select @error('presidente_id') is-invalid @enderror">
+                        <x-searchable-select wire:model.defer="presidente_id" id="presidente_id_edit"
+                            class="@error('presidente_id') is-invalid @enderror" placeholder="Seleccione...">
                             <option value="">Seleccione...</option>
                             @foreach ($profesoresDisponibles as $prof)
                                 <option value="{{ $prof->id }}" @if( ($integrante1_id == $prof->id && !is_null($integrante1_id)) || ($integrante2_id == $prof->id && !is_null($integrante2_id)) ) disabled @endif>
                                     {{ $prof->name }} {{ $prof->lastname }}
                                 </option>
                             @endforeach
-                        </select>
-                        @error('presidente_id') <span class="invalid-feedback">{{ $message }}</span> @enderror
+                        </x-searchable-select>
+                        @error('presidente_id')
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                            </div>
+                        @enderror
                     </div>
                     <div class="col-md-4 mb-3">
                         <label for="integrante1_id_edit" class="form-label fw-semibold">
                             <i class="bi bi-person-check me-1"></i>Integrante 1
                         </label>
-                        <select wire:model.defer="integrante1_id" id="integrante1_id_edit"
-                            class="form-select @error('integrante1_id') is-invalid @enderror">
+                        <x-searchable-select wire:model.defer="integrante1_id" id="integrante1_id_edit"
+                            class="@error('integrante1_id') is-invalid @enderror" placeholder="Seleccione...">
                             <option value="">Seleccione...</option>
                             @foreach ($profesoresDisponibles as $prof)
                                 <option value="{{ $prof->id }}" @if( ($presidente_id == $prof->id && !is_null($presidente_id)) || ($integrante2_id == $prof->id && !is_null($integrante2_id)) ) disabled @endif>
                                     {{ $prof->name }} {{ $prof->lastname }}
                                 </option>
                             @endforeach
-                        </select>
-                        @error('integrante1_id') <span class="invalid-feedback">{{ $message }}</span> @enderror
+                        </x-searchable-select>
+                        @error('integrante1_id')
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                            </div>
+                        @enderror
                     </div>
                     <div class="col-md-4 mb-3">
                         <label for="integrante2_id_edit" class="form-label fw-semibold">
                             <i class="bi bi-person-check-fill me-1"></i>Integrante 2
                         </label>
-                        <select wire:model.defer="integrante2_id" id="integrante2_id_edit"
-                            class="form-select @error('integrante2_id') is-invalid @enderror">
+                        <x-searchable-select wire:model.defer="integrante2_id" id="integrante2_id_edit"
+                            class="@error('integrante2_id') is-invalid @enderror" placeholder="Seleccione...">
                             <option value="">Seleccione...</option>
                             @foreach ($profesoresDisponibles as $prof)
                                 <option value="{{ $prof->id }}" @if( ($presidente_id == $prof->id && !is_null($presidente_id)) || ($integrante1_id == $prof->id && !is_null($integrante1_id)) ) disabled @endif>
                                     {{ $prof->name }} {{ $prof->lastname }}
                                 </option>
                             @endforeach
-                        </select>
-                        @error('integrante2_id') <span class="invalid-feedback">{{ $message }}</span> @enderror
+                        </x-searchable-select>
+                        @error('integrante2_id')
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                            </div>
+                        @enderror
                     </div>
                 </div>
                 <button type="submit" class="btn text-white px-4 py-2 mt-2"

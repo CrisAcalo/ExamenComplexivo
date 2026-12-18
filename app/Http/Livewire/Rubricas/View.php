@@ -38,7 +38,7 @@ class View extends Component
         $user = auth()->user();
 
         // Verificar si tiene permisos globales
-        if (Gate::allows('ver rubricas') || Gate::allows('gestionar rubricas') || Gate::allows('gestionar plantillas rubricas')) {
+        if (ContextualAuth::isSuperAdminOrAdmin($user)) {
             return true;
         }
 
@@ -60,13 +60,12 @@ class View extends Component
 
         // Super Admin y Administrador pueden gestionar
         if (ContextualAuth::isSuperAdminOrAdmin($user)) {
-            return Gate::allows('gestionar rubricas');
+            return true;
         }
 
         // Director y Docente de Apoyo también pueden gestionar si tienen el permiso
         $userContext = ContextualAuth::getUserContextInfo($user);
-        if (($userContext['carreras_director']->isNotEmpty() || $userContext['carreras_apoyo']->isNotEmpty()) &&
-            Gate::allows('gestionar rubricas')) {
+        if ($userContext['carreras_director']->isNotEmpty() || $userContext['carreras_apoyo']->isNotEmpty()) {
             return true;
         }
 
@@ -82,7 +81,7 @@ class View extends Component
 
         // Principalmente para Super Admin y Administrador
         if (ContextualAuth::isSuperAdminOrAdmin($user)) {
-            return Gate::allows('gestionar plantillas rubricas');
+            return true;
         }
 
         return false;

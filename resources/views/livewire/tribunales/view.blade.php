@@ -173,10 +173,10 @@
                                     <label for="calificador_general_{{ $i }}" class="form-label fw-semibold small">
                                         <i class="bi bi-person-badge me-1"></i>Calificador General {{ $i + 1 }}
                                     </label>
-                                    <select wire:model.defer="calificadoresGeneralesSeleccionados.{{ $i }}"
+                                    <x-searchable-select wire:model="calificadoresGeneralesSeleccionados.{{ $i }}"
                                         id="calificador_general_{{ $i }}"
-                                        class="form-select form-select-sm @error('calificadoresGeneralesSeleccionados.' . $i) is-invalid @enderror"
-                                        data-search="true" data-placeholder="-- Sin asignar --">
+                                        class="form-select-sm @error('calificadoresGeneralesSeleccionados.' . $i) is-invalid @enderror"
+                                        placeholder="-- Sin asignar --">
                                         <option value="">-- Sin asignar --</option>
                                         @foreach ($profesoresDisponiblesParaCalificadorGeneral as $profesor)
                                             @php
@@ -192,13 +192,15 @@
                                                     }
                                                 }
                                             @endphp
-                                            <option value="{{ $profesor->id }}" {{ $isDisabled ? 'disabled' : '' }}>
+                                            <option value="{{ $profesor->id }}" @if($isDisabled) disabled @endif>
                                                 {{ $profesor->name }} {{ $profesor->lastname }}
                                             </option>
                                         @endforeach
-                                    </select>
+                                    </x-searchable-select>
                                     @error('calificadoresGeneralesSeleccionados.' . $i)
-                                        <span class="invalid-feedback">{{ $message }}</span>
+                                        <div class="text-danger small mt-1">
+                                            <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                                        </div>
                                     @enderror
                                 </div>
                             @endfor
@@ -405,7 +407,8 @@
                                             @else
                                                 @php
                                                     $fechaHoraFin = \Carbon\Carbon::parse($row->fecha . ' ' . $row->hora_fin);
-                                                    $yaFinalizo = now()->greaterThan($fechaHoraFin);
+                                                    $isSuperAdmin = \App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user());
+                                                    $yaFinalizo = now()->greaterThan($fechaHoraFin) && !$isSuperAdmin;
                                                 @endphp
                                                 @if($yaFinalizo)
                                                     <button type="button" class="btn btn-outline-secondary" disabled

@@ -13,6 +13,7 @@ class CalificadorGeneralCarreraPeriodo extends Model
     protected $fillable = [
         'carrera_periodo_id',
         'user_id',
+        'numero_casilla',
         // 'especialidad',
     ];
 

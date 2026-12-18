@@ -1,7 +1,7 @@
 <!-- Add Modal -->
 @php
     $user = auth()->user();
-    $puedeGestionar = (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user) && $user->can('gestionar usuarios'))
+    $puedeGestionar = \App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user)
                      || \App\Helpers\ContextualAuth::hasActiveAssignments($user);
 @endphp
 @if($puedeGestionar)
@@ -110,14 +110,15 @@
                             <span class="input-group-text bg-light border-end-0">
                                 <i class="bi bi-building-check text-muted"></i>
                             </span>
-                            <select wire:model="departamento_id"
-                                    class="form-select border-start-0 @error('departamento_id') is-invalid @enderror"
-                                    id="departamento_id_create">
+                            <x-searchable-select wire:model="departamento_id"
+                                    class="border-start-0 @error('departamento_id') is-invalid @enderror"
+                                    id="departamento_id_create"
+                                    placeholder="Seleccione un departamento">
                                 <option value="">Seleccione un departamento</option>
                                 @foreach($departamentosDisponibles as $depto)
                                     <option value="{{ $depto->id }}">{{ $depto->nombre }}</option>
                                 @endforeach
-                            </select>
+                            </x-searchable-select>
                         </div>
                         @error('departamento_id')
                             <div class="text-danger small mt-1">
@@ -193,7 +194,7 @@
 @endif
 
 <!-- Edit Modal - Solo Super Admin -->
-@can('gestionar usuarios')
+@if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
 <div wire:ignore.self class="modal fade" id="updateDataModal" data-bs-backdrop="static" tabindex="-1" role="dialog"
     aria-labelledby="updateModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
@@ -277,10 +278,10 @@
         </div>
     </div>
 </div>
-@endcan
+@endif
 
 {{-- Delete Modal --}}
-@can('gestionar usuarios')
+@if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
 <div wire:ignore.self class="modal fade deleteModal" id="deleteDataModal" data-bs-backdrop="static"
     data-bs-keyboard="false" aria-labelledby="staticBackdropLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -337,11 +338,11 @@
         </div>
     </div>
 </div>
-@endcan
+@endif
 
 <!-- Import Profesores Modal -->
 @php
-    $puedeImportar = (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user) && $user->can('importar profesores'))
+    $puedeImportar = \App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user)
                     || \App\Helpers\ContextualAuth::hasActiveAssignments($user);
 @endphp
 @if($puedeImportar)
@@ -364,7 +365,8 @@
 
             <!-- Body -->
             <div class="modal-body p-4">
-                <form wire:submit.prevent="importarProfesores">
+                @if(!$showPreview)
+                    <form wire:submit.prevent="previsualizarProfesores">
                     <!-- Departamento -->
                     <div class="mb-3">
                         <label for="departamento_id_import" class="form-label fw-semibold">
@@ -375,14 +377,15 @@
                             <span class="input-group-text bg-light border-end-0">
                                 <i class="bi bi-building-check text-muted"></i>
                             </span>
-                            <select wire:model="departamento_id"
-                                    class="form-select border-start-0 @error('departamento_id') is-invalid @enderror"
-                                    id="departamento_id_import">
+                            <x-searchable-select wire:model="departamento_id"
+                                    class="border-start-0 @error('departamento_id') is-invalid @enderror"
+                                    id="departamento_id_import"
+                                    placeholder="Seleccione un departamento">
                                 <option value="">Seleccione un departamento</option>
                                 @foreach($departamentosDisponibles as $depto)
                                     <option value="{{ $depto->id }}">{{ $depto->nombre }}</option>
                                 @endforeach
-                            </select>
+                            </x-searchable-select>
                         </div>
                         <small class="text-muted ms-1">
                             <i class="bi bi-info-circle me-1"></i>Todos los profesores importados se asignarán a este departamento
@@ -443,15 +446,102 @@
                                 class="btn text-white px-4" 
                                 style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);"
                                 wire:loading.attr="disabled"
-                                wire:target="importarProfesores, archivoExcelProfesores">
-                            <span wire:loading wire:target="importarProfesores"
+                                wire:target="previsualizarProfesores, archivoExcelProfesores">
+                            <span wire:loading wire:target="previsualizarProfesores"
                                   class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                            <i class="bi bi-upload me-2" wire:loading.remove wire:target="importarProfesores"></i>
-                            <span wire:loading.remove wire:target="importarProfesores">Importar Profesores</span>
-                            <span wire:loading wire:target="importarProfesores">Importando...</span>
+                            <i class="bi bi-eye me-2" wire:loading.remove wire:target="previsualizarProfesores"></i>
+                            <span wire:loading.remove wire:target="previsualizarProfesores">Previsualizar Datos</span>
+                            <span wire:loading wire:target="previsualizarProfesores">Procesando...</span>
                         </button>
                     </div>
                 </form>
+                @else
+                    <div class="alert alert-info border-0 mb-4" style="background-color: #e3f2fd;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-eye text-primary fs-4 me-3"></i>
+                            <div>
+                                <h6 class="mb-1 fw-bold text-primary">Previsualización de Datos</h6>
+                                <p class="mb-0 small text-primary">Revisa los datos antes de importarlos. Solo se importarán las filas que no tengan errores.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive mb-4" style="max-height: 400px; overflow-y: auto;">
+                        <table class="table table-hover table-bordered align-middle text-sm">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th style="width: 50px;">Fila</th>
+                                    <th style="width: 60px;">Estado</th>
+                                    <th>Cédula</th>
+                                    <th>Nombres</th>
+                                    <th>Apellidos</th>
+                                    <th>Correo</th>
+                                    <th>Detalles</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($previewData as $row)
+                                    <tr class="{{ $row['is_valid'] ? '' : 'table-danger' }}">
+                                        <td class="text-center">{{ $row['row_index'] }}</td>
+                                        <td class="text-center">
+                                            @if($row['is_valid'])
+                                                <i class="bi bi-check-circle-fill text-success fs-5" title="Fila válida"></i>
+                                            @else
+                                                <i class="bi bi-exclamation-triangle-fill text-danger fs-5" title="Fila con errores"></i>
+                                            @endif
+                                        </td>
+                                        <td>{{ $row['data']['cedula'] ?? '-' }}</td>
+                                        <td>{{ $row['data']['nombres'] ?? '-' }}</td>
+                                        <td>{{ $row['data']['apellidos'] ?? '-' }}</td>
+                                        <td>{{ $row['data']['correo'] ?? '-' }}</td>
+                                        <td>
+                                            @if(!$row['is_valid'])
+                                                <ul class="mb-0 text-danger ps-3 small">
+                                                    @foreach($row['errors'] as $error)
+                                                        <li>{{ $error }}</li>
+                                                    @endforeach
+                                                </ul>
+                                            @else
+                                                <span class="text-success small"><i class="bi bi-check me-1"></i>Listo para importar</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="7" class="text-center py-4 text-muted">
+                                            No se encontraron filas con datos válidos en el archivo.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center bg-light p-3 rounded">
+                        <div>
+                            @php
+                                $validRows = collect($previewData)->where('is_valid', true)->count();
+                                $invalidRows = collect($previewData)->where('is_valid', false)->count();
+                            @endphp
+                            <span class="badge bg-success rounded-pill px-3 py-2 me-2">Válidas: {{ $validRows }}</span>
+                            @if($invalidRows > 0)
+                                <span class="badge bg-danger rounded-pill px-3 py-2">Con errores: {{ $invalidRows }}</span>
+                            @endif
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" wire:click="resetImport" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left me-2"></i>Volver
+                            </button>
+                            <button type="button" 
+                                    class="btn text-white" 
+                                    style="background: linear-gradient(135deg, #2d7a5f 0%, #1a4d30 100%);"
+                                    wire:click="importarProfesores"
+                                    {{ $validRows === 0 ? 'disabled' : '' }}>
+                                <i class="bi bi-check-circle me-2"></i>Confirmar e Importar
+                            </button>
+                        </div>
+                    </div>
+                @endif
 
                 {{-- Resultados de la importación --}}
                 @if ($importFinished)

@@ -18,7 +18,7 @@ class Permissions extends Component
     public function mount()
     {
         // Verificar autorización al montar el componente
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             abort(403, 'No tienes permisos para gestionar permisos.');
         }
 
@@ -28,7 +28,7 @@ class Permissions extends Component
     public function render()
     {
         // Verificar autorización en cada render
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             abort(403, 'No tienes permisos para gestionar permisos.');
         }
 
@@ -55,7 +55,7 @@ class Permissions extends Component
     public function store()
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para crear permisos.');
             return;
         }
@@ -76,7 +76,7 @@ class Permissions extends Component
     public function edit($id)
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para editar permisos.');
             return;
         }
@@ -85,12 +85,14 @@ class Permissions extends Component
         $this->selected_id = $id;
         $this->name = $record->name;
         $this->guard_name = $record->guard_name;
+        
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'updateDataModal']);
     }
 
     public function update()
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para actualizar permisos.');
             return;
         }
@@ -115,18 +117,19 @@ class Permissions extends Component
     public function eliminar($id)
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para eliminar permisos.');
             return;
         }
 
         $this->rolEncontrado = Permission::findById($id);
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'deleteDataModal']);
     }
 
     public function destroy($id)
     {
         // Verificar autorización
-        if (!auth()->user()->hasPermissionTo('gestionar roles y permisos')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             session()->flash('error', 'No tienes permisos para eliminar permisos.');
             return;
         }

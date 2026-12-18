@@ -56,6 +56,11 @@
 
     @stack('styles')
     @livewireStyles
+
+    <!-- TomSelect CSS -->
+    <link href="{{ asset('assets/tom-select/tom-select.bootstrap5.css') }}" rel="stylesheet">
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 
 <style>
@@ -912,6 +917,8 @@
 
 <body>
 
+
+
     <div class="wrapper">
         <div id="sidebar_container" class="sidebar_container">
             <div class="d-flex flex-column flex-shrink-0" style="width: 280px;" id="sidebar">
@@ -974,28 +981,72 @@
                     $calificadorGeneralAsignaciones = $userContextInfo['calificador_general'];
                 @endphp
 
-                <!-- Información de Rol Global -->
-                <div class="py-3 px-3" style="border-bottom: 1px solid #e0e0e0; background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(5px);">
-                    @if (Auth::user()->hasRole('Super Admin'))
-                        <div class="mb-0">
+                <div class="py-3 px-3 d-flex flex-column gap-1" style="border-bottom: 1px solid #e0e0e0; background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(5px);">
+                    @php
+                        $hasAnyRole = false;
+
+                        // Agrupar carreras como Director
+                        $directorGroups = [];
+                        foreach ($userContextInfo['carreras_director'] as $cp) {
+                            $carrera = $cp->carrera->nombre;
+                            $periodo = $cp->periodo->codigo_periodo;
+                            if (!isset($directorGroups[$carrera])) {
+                                $directorGroups[$carrera] = [];
+                            }
+                            $directorGroups[$carrera][] = $periodo;
+                        }
+
+                        // Agrupar carreras como Apoyo
+                        $apoyoGroups = [];
+                        foreach ($userContextInfo['carreras_apoyo'] as $cp) {
+                            $carrera = $cp->carrera->nombre;
+                            $periodo = $cp->periodo->codigo_periodo;
+                            if (!isset($apoyoGroups[$carrera])) {
+                                $apoyoGroups[$carrera] = [];
+                            }
+                            $apoyoGroups[$carrera][] = $periodo;
+                        }
+                    @endphp
+
+                    @if (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(Auth::user()))
+                        @php $hasAnyRole = true; @endphp
+                        <div>
                             <span class="badge bg-danger text-white w-100 py-2" style="font-size: 12px;">
                                 <i class="bi bi-shield-fill-check me-1"></i>Super Administrador
                             </span>
                         </div>
-                    @elseif (Auth::user()->hasRole('Director de Carrera'))
-                        <div class="mb-0">
-                            <span class="badge bg-success text-white w-100 py-2" style="font-size: 12px;">
-                                <i class="bi bi-person-badge me-1"></i>Director de Carrera
+                    @endif
+
+                    @if ($esDirectorCarrera)
+                        @php $hasAnyRole = true; @endphp
+                        <div>
+                            <span class="badge bg-success text-white w-100 py-2 d-flex flex-column align-items-center" style="font-size: 12px; white-space: normal; text-align: center;">
+                                <div><i class="bi bi-person-badge me-1"></i>Director de Carrera</div>
+                                @foreach ($directorGroups as $carrera => $periodos)
+                                    <div style="font-size: 10px; margin-top: 4px; font-weight: normal; line-height: 1.2;">
+                                        <strong>{{ $carrera }}</strong>: {{ implode(', ', $periodos) }}
+                                    </div>
+                                @endforeach
                             </span>
                         </div>
-                    @elseif (Auth::user()->hasRole('Docente de Apoyo'))
-                        <div class="mb-0">
-                            <span class="badge bg-info text-white w-100 py-2" style="font-size: 12px;">
-                                <i class="bi bi-person-check me-1"></i>Docente de Apoyo
+                    @endif
+
+                    @if ($esDocenteApoyo)
+                        @php $hasAnyRole = true; @endphp
+                        <div>
+                            <span class="badge bg-info text-white w-100 py-2 d-flex flex-column align-items-center" style="font-size: 12px; white-space: normal; text-align: center;">
+                                <div><i class="bi bi-person-check me-1"></i>Docente de Apoyo</div>
+                                @foreach ($apoyoGroups as $carrera => $periodos)
+                                    <div style="font-size: 10px; margin-top: 4px; font-weight: normal; line-height: 1.2;">
+                                        <strong>{{ $carrera }}</strong>: {{ implode(', ', $periodos) }}
+                                    </div>
+                                @endforeach
                             </span>
                         </div>
-                    @else
-                        <div class="mb-0">
+                    @endif
+
+                    @if (!$hasAnyRole)
+                        <div>
                             <span class="badge bg-secondary text-white w-100 py-2" style="font-size: 12px;">
                                 <i class="bi bi-person me-1"></i>Docente
                             </span>
@@ -1028,13 +1079,12 @@
                         $puedeVerPeriodos = $puedeGestionarPeriodos || $esDirectorCarrera || $esDocenteApoyo;
                         $puedeGestionarCarreras = Auth::user()->can('gestionar carreras');
 
-                        // ESTUDIANTES: Solo Director/Apoyo - NO Super Admin
-                        $puedeVerEstudiantes = !$isSuperAdminOrAdmin && (
+                        // ESTUDIANTES: Solo Director/Apoyo y Super Admin
+                        $puedeVerEstudiantes = $isSuperAdminOrAdmin ||
                             Auth::user()->can('ver listado estudiantes') ||
                             Auth::user()->can('gestionar estudiantes') ||
                             $esDirectorCarrera ||
-                            $esDocenteApoyo
-                        );
+                            $esDocenteApoyo;
 
                         // RÚBRICAS: Solo Super Admin - NO Director/Apoyo
                         $puedeVerRubricas = $isSuperAdminOrAdmin && (
@@ -1043,14 +1093,13 @@
                             Auth::user()->can('gestionar plantillas rubricas')
                         );
 
-                        // TRIBUNALES: Solo Director/Apoyo/Docentes - NO Super Admin
-                        $puedeVerTribunales = !$isSuperAdminOrAdmin && (
+                        // TRIBUNALES: Director/Apoyo/Docentes y Super Admin
+                        $puedeVerTribunales = $isSuperAdminOrAdmin ||
                             Auth::user()->can('ver listado tribunales') ||
                             $esDirectorCarrera ||
                             $esDocenteApoyo ||
                             $esMiembroTribunal ||
-                            $esCalificadorGeneral
-                        );
+                            $esCalificadorGeneral;
                     @endphp
 
                         {{-- Períodos: Super Admin, Administrador, Director, Apoyo --}}
@@ -1103,20 +1152,10 @@
                             </li>
                         @endif
 
-                        {{-- Mis Actas Firmadas: Para presidentes de tribunales --}}
-                        @if (!$isSuperAdminOrAdmin && $esMiembroTribunal && Auth::user()->can('subir acta firmada mi tribunal (presidente)'))
+                        {{-- Actas Firmadas: Centralizado para Super Admin, Director, Apoyo y Presidentes --}}
+                        @if ($isSuperAdminOrAdmin || $esDirectorCarrera || $esDocenteApoyo || $esMiembroTribunal)
                             <li class="sidebar-menu-item">
                                 <a href="{{ route('actas-firmadas.index') }}" class="sidebar-menu-link {{ Request::is('actas-firmadas') ? 'active' : '' }}">
-                                    <i class="bi bi-file-earmark-arrow-up"></i>
-                                    <span>Mis Actas Firmadas</span>
-                                </a>
-                            </li>
-                        @endif
-
-                        {{-- Actas Firmadas: Para Director/Apoyo --}}
-                        @if (!$isSuperAdminOrAdmin && ($esDirectorCarrera || $esDocenteApoyo) && Auth::user()->can('descargar actas firmadas'))
-                            <li class="sidebar-menu-item">
-                                <a href="{{ route('actas-firmadas-descarga.index') }}" class="sidebar-menu-link {{ Request::is('actas-firmadas-descarga') ? 'active' : '' }}">
                                     <i class="bi bi-file-earmark-check"></i>
                                     <span>Actas Firmadas</span>
                                 </a>
@@ -1124,7 +1163,7 @@
                         @endif
 
                         {{-- Docentes: Director/Apoyo pueden gestionar docentes --}}
-                        @if (!$isSuperAdminOrAdmin && ($esDirectorCarrera || $esDocenteApoyo))
+                        @if ($esDirectorCarrera || $esDocenteApoyo || $isSuperAdminOrAdmin)
                             <li class="sidebar-menu-item">
                                 <a href="{{ route('users.') }}" class="sidebar-menu-link {{ Request::is('users*') || Request::is('docentes*') ? 'active' : '' }}">
                                     <i class="bi bi-people-fill"></i>
@@ -1174,30 +1213,18 @@
                         </ul>
                     @endif
 
-                    {{-- Docentes: Super Admin y Administrador --}}
-                    @if (ContextualAuth::isSuperAdminOrAdmin(Auth::user()))
-                        <div class="menu-category">GESTIÓN DE USUARIOS</div>
+
+                    @if(session()->has('impersonate_by'))
+                        <div class="menu-category">SESIÓN</div>
                         <ul class="sidebar-menu">
                             <li class="sidebar-menu-item">
-                                <a href="{{ route('users.') }}" class="sidebar-menu-link {{ Request::is('users*') || Request::is('docentes*') ? 'active' : '' }}">
-                                    <i class="bi bi-people-fill"></i>
-                                    <span>Docentes</span>
+                                <a class="sidebar-menu-link text-danger" href="{{ route('impersonate.leave') }}">
+                                    <i class="bi bi-box-arrow-left text-danger"></i>
+                                    <span class="fw-bold">Salir Impersonate</span>
                                 </a>
                             </li>
                         </ul>
                     @endif
-
-                    @impersonating($guard = null)
-                        <div class="menu-category">SESIÓN</div>
-                        <ul class="sidebar-menu">
-                            <li class="sidebar-menu-item">
-                                <a class="sidebar-menu-link" href="{{ route('users.exitImpersonate') }}">
-                                    <i class="bi bi-box-arrow-left"></i>
-                                    <span>Salir Impersonate</span>
-                                </a>
-                            </li>
-                        </ul>
-                    @endImpersonating
                 </div>
             </div>
         </div>
@@ -1276,20 +1303,9 @@
                                         </small>
                                     @endforeach
                                 @else
-                                    {{-- Si no tiene roles contextuales, verificar si tiene roles globales --}}
-                                    @if($user->hasRole('Director de Carrera'))
-                                        <small class="text-muted" style="font-size: 11px;">
-                                            Director de Carrera (sin asignaciones activas)
-                                        </small>
-                                    @elseif($user->hasRole('Docente de Apoyo'))
-                                        <small class="text-muted" style="font-size: 11px;">
-                                            Docente de Apoyo (sin asignaciones activas)
-                                        </small>
-                                    @else
-                                        <small class="text-muted" style="font-size: 11px;">
-                                            Sin asignaciones contextuales
-                                        </small>
-                                    @endif
+                                    <small class="text-muted" style="font-size: 11px;">
+                                        Sin asignaciones contextuales
+                                    </small>
                                 @endif
                             </div>
                             <i class="bi bi-chevron-down text-muted"></i>
@@ -1575,6 +1591,7 @@
             document.getElementById("sidebar_container").style = "margin-left:-280px;";
         }
     </script>
+    <script src="{{ asset('assets/tom-select/tom-select.complete.js') }}"></script>
     @stack('scripts')
 </body>
 

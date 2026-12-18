@@ -19,9 +19,14 @@ class RubricaSeeder extends Seeder
         // Usar una transacción para asegurar la integridad de los datos
         DB::transaction(function () {
             // --- 1. Crear la Rúbrica Principal ---
-            $rubrica = Rubrica::create([
+            $rubrica = Rubrica::firstOrCreate([
                 'nombre' => 'Rúbrica General de Examen Complexivo',
             ]);
+
+            // Si la rúbrica ya tiene componentes, evitamos duplicar los datos y terminamos el proceso
+            if ($rubrica->componentesRubrica()->exists()) {
+                return;
+            }
 
             // --- 2. Definir los Niveles de Calificación (Columnas) ---
             // El orden aquí es importante, debe coincidir con el orden de las descripciones abajo.

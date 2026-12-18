@@ -64,7 +64,7 @@ class Profile extends Component
     private function verificarAccesoProfile()
     {
         // Puede acceder si es su propio perfil O si puede gestionar usuarios
-        if (auth()->id() !== $this->userId && !Gate::allows('gestionar usuarios')) {
+        if (auth()->id() !== $this->userId && !\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user())) {
             abort(403, 'No tienes permisos para acceder a este perfil.');
         }
     }
@@ -97,7 +97,7 @@ class Profile extends Component
                 $user->password = bcrypt($this->password);
             }
             // Actualizar departamento si el usuario tiene permisos para gestionar usuarios
-            if (Gate::allows('gestionar usuarios')) {
+            if (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user())) {
                 $user->departamento_id = $this->departamento_id;
             }
             $user->save();

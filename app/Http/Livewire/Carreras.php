@@ -15,6 +15,17 @@ class Carreras extends Component
     protected $paginationTheme = 'bootstrap';
     public $selected_id, $keyWord, $codigo_carrera, $nombre, $departamento_id, $modalidad, $sede, $founded, $periodos;
 
+    protected $messages = [
+        'codigo_carrera.required' => 'El código de carrera es obligatorio.',
+        'codigo_carrera.unique' => 'Este código de carrera ya está registrado.',
+        'nombre.required' => 'El nombre de la carrera es obligatorio.',
+        'departamento_id.required' => 'Debe seleccionar un departamento.',
+        'departamento_id.exists' => 'El departamento seleccionado no es válido.',
+        'modalidad.required' => 'La modalidad es obligatoria.',
+        'modalidad.in' => 'La modalidad seleccionada no es válida.',
+        'sede.required' => 'La sede es obligatoria.',
+    ];
+
     public function mount()
     {
         $this->verificarAccesoCarreras();
@@ -25,7 +36,7 @@ class Carreras extends Component
      */
     private function verificarAccesoCarreras()
     {
-        if (!Gate::allows('gestionar carreras')) {
+        if (!auth()->user()->hasRole('Super Admin')) {
             abort(403, 'No tienes permisos para acceder a la gestión de carreras.');
         }
     }
@@ -35,7 +46,7 @@ class Carreras extends Component
      */
     private function puedeGestionarCarreras()
     {
-        return Gate::allows('gestionar carreras');
+        return auth()->user()->hasRole('Super Admin');
     }
 
     public function render()
@@ -122,6 +133,8 @@ class Carreras extends Component
         $this->departamento_id = $record->departamento_id;
         $this->modalidad = $record->modalidad;
         $this->sede = $record->sede;
+        
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'updateDataModal']);
     }
 
     public function update()
@@ -175,6 +188,8 @@ class Carreras extends Component
             session()->flash('error', 'No se puede eliminar la carrera porque tiene períodos asociados.');
             return;
         }
+
+        $this->dispatchBrowserEvent('openModalByName', ['modalName' => 'deleteDataModal']);
     }
 
     public function destroy()

@@ -609,7 +609,7 @@
                                                 <textarea
                                                     class="form-control @error('calificaciones.' . $itemPlanId . '.observacion_general_item') is-invalid @enderror"
                                                     id="obs_general_item_rubrica_{{ $itemPlanId }}" rows="2"
-                                                    wire:model.defer="calificaciones.'.$itemPlanId.'.observacion_general_item'"></textarea>
+                                                    wire:model.defer="calificaciones.{{ $itemPlanId }}.observacion_general_item"></textarea>
                                                 @error('calificaciones.' . $itemPlanId . '.observacion_general_item')
                                                     <span class="invalid-feedback">{{ $message }}</span>
                                                 @enderror

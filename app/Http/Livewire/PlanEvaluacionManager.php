@@ -22,6 +22,7 @@ class PlanEvaluacionManager extends Component
     public ?CarrerasPeriodo $carreraPeriodo = null;
     public ?Carrera $carrera = null;
     public ?Periodo $periodo = null;
+    public $plantilla_acta_word_id = null;
 
     public ?PlanEvaluacion $planEvaluacion = null;
     public $nombrePlan;
@@ -48,6 +49,7 @@ class PlanEvaluacionManager extends Component
         $rules = [
             'nombrePlan' => 'required|string|max:255',
             'descripcionPlan' => 'nullable|string',
+            'plantilla_acta_word_id' => 'nullable',
             'items' => 'required|array|min:1',
             'items.*.nombre_item' => 'required|string|max:255',
             'items.*.tipo_item' => 'required|in:' . implode(',', array_keys($this->tiposItemDisponibles)),
@@ -110,6 +112,8 @@ class PlanEvaluacionManager extends Component
         ])
         ->where('carrera_periodo_id', $this->carreraPeriodoId)
         ->first();
+
+        $this->plantilla_acta_word_id = $this->carreraPeriodo->plantilla_acta_word_id;
 
         $this->nombrePlan = $this->planEvaluacion ? $this->planEvaluacion->nombre : "Plan de Evaluación para " . ($this->carrera->nombre ?? 'N/A') . " - " . ($this->periodo->codigo_periodo ?? 'N/A');
         $this->descripcionPlan = $this->planEvaluacion ? $this->planEvaluacion->descripcion : '';
@@ -277,6 +281,12 @@ class PlanEvaluacionManager extends Component
             return;
         }
 
+        if ($this->carreraPeriodo) {
+            $this->carreraPeriodo->update([
+                'plantilla_acta_word_id' => $this->plantilla_acta_word_id ?: null,
+            ]);
+        }
+
         DB::transaction(function () {
             if ($this->planEvaluacion) {
                 $this->planEvaluacion->update([
@@ -404,6 +414,8 @@ class PlanEvaluacionManager extends Component
         }
         unset($itemRef);
 
-        return view('livewire.plan_evaluacion.plan-evaluacion-manager');
+        return view('livewire.plan_evaluacion.plan-evaluacion-manager', [
+            'plantillas_acta_disponibles' => \App\Models\PlantillaActaWord::where('activa', true)->get(),
+        ]);
     }
 }

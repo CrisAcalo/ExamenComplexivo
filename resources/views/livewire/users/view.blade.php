@@ -26,10 +26,10 @@
                     @php
                         $user = auth()->user();
                         // Verificar si puede importar: Super Admin con permiso O Director/Apoyo contextual
-                        $puedeImportar = (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user) && $user->can('importar profesores'))
+                        $puedeImportar = \App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user)
                                         || \App\Helpers\ContextualAuth::hasActiveAssignments($user);
                         // Verificar si puede gestionar: Super Admin con permiso O Director/Apoyo contextual
-                        $puedeGestionar = (\App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user) && $user->can('gestionar usuarios'))
+                        $puedeGestionar = \App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user)
                                          || \App\Helpers\ContextualAuth::hasActiveAssignments($user);
                     @endphp
                     @if($puedeImportar)
@@ -100,12 +100,12 @@
                                 <label class="me-2 mb-0 fw-semibold small">
                                     <i class="bi bi-building me-1"></i>Departamento:
                                 </label>
-                                <select wire:model="departamento_filter" class="form-select form-select-sm" style="max-width: 300px;">
+                                <x-searchable-select wire:model="departamento_filter" class="form-select-sm" style="max-width: 300px;" placeholder="Todos los departamentos">
                                     <option value="">Todos los departamentos</option>
                                     @foreach($departamentosDisponibles as $depto)
                                         <option value="{{ $depto->id }}">{{ $depto->nombre }}</option>
                                     @endforeach
-                                </select>
+                                </x-searchable-select>
                             </div>
                         </div>
                     </div>
@@ -240,21 +240,35 @@
                                             <div class="btn-group btn-group-sm" role="group">
                                                 @php
                                                     // Solo Super Admin puede editar/eliminar
-                                                    $esSuperAdmin = \App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user)
-                                                                    && $user->can('gestionar usuarios');
+                                                    $esSuperAdmin = \App\Helpers\ContextualAuth::isSuperAdminOrAdmin($user);
                                                 @endphp
                                                 @if($esSuperAdmin)
+                                                    @if(auth()->id() !== $row->id)
+                                                        <a href="{{ route('impersonate', $row->id) }}"
+                                                           class="btn btn-outline-warning"
+                                                           title="Suplantar usuario">
+                                                            <i class="bi bi-mask"></i>
+                                                        </a>
+                                                    @endif
                                                     <button class="btn btn-outline-primary"
                                                             wire:click="edit({{ $row->id }})"
                                                             title="Editar">
-                                                        <i class="bi bi-pencil-square"></i>
+                                                        <span wire:loading.remove wire:target="edit({{ $row->id }})">
+                                                            <i class="bi bi-pencil-square"></i>
+                                                        </span>
+                                                        <span wire:loading wire:target="edit({{ $row->id }})">
+                                                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                        </span>
                                                     </button>
                                                     <button type="button" class="btn btn-outline-danger"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#deleteDataModal"
                                                             wire:click="eliminar({{ $row->id }})"
                                                             title="Eliminar">
-                                                        <i class="bi bi-trash"></i>
+                                                        <span wire:loading.remove wire:target="eliminar({{ $row->id }})">
+                                                            <i class="bi bi-trash"></i>
+                                                        </span>
+                                                        <span wire:loading wire:target="eliminar({{ $row->id }})">
+                                                            <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                                        </span>
                                                     </button>
                                                 @else
                                                     <span class="badge bg-info">

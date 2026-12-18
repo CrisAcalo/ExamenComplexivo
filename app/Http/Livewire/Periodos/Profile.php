@@ -23,6 +23,17 @@ class Profile extends Component
     public $founded;
     public $mostrar_todos_docentes = false; // Controla si se muestran todos los docentes o solo del departamento
 
+    protected $messages = [
+        'carrera_id.required' => 'La carrera es obligatoria.',
+        'carrera_id.exists' => 'La carrera seleccionada no es válida.',
+        'director_id.required' => 'El director es obligatorio.',
+        'director_id.exists' => 'El director seleccionado no es válido.',
+        'director_id.different' => 'El director y el docente de apoyo deben ser personas diferentes.',
+        'docente_apoyo_id.required' => 'El docente de apoyo es obligatorio.',
+        'docente_apoyo_id.exists' => 'El docente de apoyo seleccionado no es válido.',
+        'docente_apoyo_id.different' => 'El director y el docente de apoyo deben ser personas diferentes.',
+    ];
+
     public function mount($periodoId)
     {
         $rolesExcluidosEdicion = ['Super Admin'];
@@ -84,6 +95,17 @@ class Profile extends Component
         // Resetear director y apoyo al cambiar carrera
         $this->director_id = null;
         $this->docente_apoyo_id = null;
+        
+        $this->resetErrorBag('director_id');
+        $this->resetErrorBag('docente_apoyo_id');
+    }
+
+    /**
+     * Limpiar el error de un campo cuando se actualiza
+     */
+    public function updated($propertyName)
+    {
+        $this->resetErrorBag($propertyName);
     }
 
     /**
@@ -126,8 +148,7 @@ class Profile extends Component
     {
         $user = auth()->user();
         // Solo Super Admin puede gestionar carreras-períodos
-        return $user->hasRole('Super Admin') &&
-               $user->hasPermissionTo('asignar carrera a periodo');
+        return $user->hasRole('Super Admin');
     }
 
     public function render()
@@ -207,17 +228,6 @@ class Profile extends Component
             'docente_apoyo_id' => $this->docente_apoyo_id,
         ]);
 
-        // Asignar roles globales automáticamente
-        $director = User::find($this->director_id);
-        if ($director && !$director->hasRole('Director de Carrera')) {
-            $director->assignRole('Director de Carrera');
-        }
-
-        $docenteApoyo = User::find($this->docente_apoyo_id);
-        if ($docenteApoyo && !$docenteApoyo->hasRole('Docente de Apoyo')) {
-            $docenteApoyo->assignRole('Docente de Apoyo');
-        }
-
         $this->resetInput();
         $this->refreshCarrerasPeriodos();
         $this->dispatchBrowserEvent('closeModalByName', ['modalName' => 'createDataModal']);
@@ -273,17 +283,6 @@ class Profile extends Component
                 'director_id' => $this->director_id,
                 'docente_apoyo_id' => $this->docente_apoyo_id,
             ]);
-
-            // Asignar roles globales automáticamente
-            $director = User::find($this->director_id);
-            if ($director && !$director->hasRole('Director de Carrera')) {
-                $director->assignRole('Director de Carrera');
-            }
-
-            $docenteApoyo = User::find($this->docente_apoyo_id);
-            if ($docenteApoyo && !$docenteApoyo->hasRole('Docente de Apoyo')) {
-                $docenteApoyo->assignRole('Docente de Apoyo');
-            }
 
             $this->resetInput();
             $this->refreshCarrerasPeriodos();

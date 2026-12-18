@@ -22,7 +22,7 @@
                         </p>
                     </div>
                 </div>
-                @if(auth()->user()->can('gestionar rubricas') || auth()->user()->can('gestionar plantillas rubricas'))
+                @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
                     <button class="btn btn-lg text-white" wire:click="create()"
                             style="border: 2px solid white; background: transparent; transition: all 0.3s ease;"
                             onmouseover="this.style.background='rgba(255,255,255,0.2)'"
@@ -97,7 +97,7 @@
                                                 </button>
 
                                                 {{-- BOTÓN COPIAR --}}
-                                                @if(auth()->user()->can('gestionar rubricas') || auth()->user()->can('gestionar plantillas rubricas'))
+                                                @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
                                                     <button type="button" class="btn btn-outline-info"
                                                         wire:click="confirmCopy({{ $row->id }})"
                                                         title="Copiar Rúbrica">
@@ -106,7 +106,7 @@
                                                 @endif
 
                                                 {{-- BOTÓN EDITAR --}}
-                                                @if(auth()->user()->can('gestionar rubricas') || auth()->user()->can('gestionar plantillas rubricas'))
+                                                @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
                                                     <a href="{{ route('rubricas.edit', $row->id) }}" class="btn btn-outline-primary"
                                                         title="Editar Rúbrica">
                                                         <i class="bi bi-pencil-square"></i>
@@ -114,7 +114,7 @@
                                                 @endif
 
                                                 {{-- BOTÓN ELIMINAR --}}
-                                                @if(auth()->user()->can('gestionar rubricas') || auth()->user()->can('gestionar plantillas rubricas'))
+                                                @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
                                                     <button type="button" class="btn btn-outline-danger"
                                                         wire:click="confirmDelete({{ $row->id }})"
                                                         title="Eliminar Rúbrica">
@@ -159,7 +159,7 @@
         </div>
     </div>
 
-    @if(auth()->user()->can('gestionar rubricas') || auth()->user()->can('gestionar plantillas rubricas'))
+    @if(\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user()))
         <!-- Modal: Eliminar Rúbrica -->
         <div wire:ignore.self class="modal fade" id="eliminarRubricaModal" data-bs-backdrop="static" data-bs-keyboard="false"
              aria-labelledby="eliminarRubricaModalLabel" aria-hidden="true">

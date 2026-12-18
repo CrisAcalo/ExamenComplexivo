@@ -55,16 +55,20 @@
                     @if(!$modoPlantilla)
                         <div class="mb-3">
                             <label for="estudiante_id_create" class="form-label">Estudiante <span class="text-danger">*</span></label>
-                            <select wire:model.defer="estudiante_id" id="estudiante_id_create" name="estudiante_id"
-                                class="form-select @error('estudiante_id') is-invalid @enderror">
+                            <x-searchable-select wire:model.defer="estudiante_id" id="estudiante_id_create" name="estudiante_id"
+                                class="@error('estudiante_id') is-invalid @enderror" placeholder="-- Elija un Estudiante --">
                                 <option value="">-- Elija un Estudiante --</option>
                                 @forelse ($estudiantesDisponibles as $estudiante)
                                     <option value="{{ $estudiante->id }}">{{ $estudiante->apellidos }} {{ $estudiante->nombres }} ({{ $estudiante->ID_estudiante }})</option>
                                 @empty
                                     <option value="" disabled>No hay estudiantes disponibles sin tribunal asignado.</option>
                                 @endforelse
-                            </select>
-                            @error('estudiante_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </x-searchable-select>
+                            @error('estudiante_id')
+                                <div class="text-danger small mt-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                                </div>
+                            @enderror
                         </div>
 
                         {{-- Caso --}}
@@ -106,13 +110,17 @@
                                     <span class="text-danger">*</span>
                                 @endif
                             </label>
-                            <select wire:model.defer="laboratorio" id="laboratorio_create" class="form-select @error('laboratorio') is-invalid @enderror">
+                            <x-searchable-select wire:model.defer="laboratorio" id="laboratorio_create" class="@error('laboratorio') is-invalid @enderror" placeholder="-- Seleccione --">
                                 <option value="">-- Seleccione --</option>
                                 @foreach($laboratoriosDisponibles as $lab)
                                     <option value="{{ $lab }}">{{ $lab }}</option>
                                 @endforeach
-                            </select>
-                            @error('laboratorio') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </x-searchable-select>
+                            @error('laboratorio')
+                                <div class="text-danger small mt-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                                </div>
+                            @enderror
                             @if($modoPlantilla)
                                 <small class="form-text text-muted">Opcional para plantillas</small>
                             @endif
@@ -133,44 +141,50 @@
                             {{-- Presidente --}}
                             <div class="col-md-4 mb-3">
                                 <label for="presidente_id_create" class="form-label">Presidente</label>
-                                <select wire:model.defer="presidente_id" id="presidente_id_create" name="presidente_id"
-                                    class="form-select @error('presidente_id') is-invalid @enderror">
+                                <x-searchable-select wire:model.defer="presidente_id" id="presidente_id_create" name="presidente_id"
+                                    class="@error('presidente_id') is-invalid @enderror" placeholder="-- Elija Presidente --">
                                     <option value="">-- Elija Presidente --</option>
                                     @foreach ($profesoresParaTribunal as $profesor)
-                                        @if ( (empty($integrante1_id) || $profesor->id != $integrante1_id) && (empty($integrante2_id) || $profesor->id != $integrante2_id) )
-                                            <option value="{{ $profesor->id }}">{{ $profesor->name }} {{ $profesor->lastname }}</option>
-                                        @endif
+                                        <option value="{{ $profesor->id }}" @if( ($integrante1_id == $profesor->id && !is_null($integrante1_id)) || ($integrante2_id == $profesor->id && !is_null($integrante2_id)) ) disabled @endif>{{ $profesor->name }} {{ $profesor->lastname }}</option>
                                     @endforeach
-                                </select>
-                                @error('presidente_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                </x-searchable-select>
+                                @error('presidente_id')
+                                    <div class="text-danger small mt-1">
+                                        <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                                    </div>
+                                @enderror
                             </div>
                             {{-- Integrante 1 --}}
                             <div class="col-md-4 mb-3">
                                 <label for="integrante1_id_create" class="form-label">Integrante 1</label>
-                                <select wire:model.defer="integrante1_id" id="integrante1_id_create" name="integrante1_id"
-                                    class="form-select @error('integrante1_id') is-invalid @enderror">
+                                <x-searchable-select wire:model.defer="integrante1_id" id="integrante1_id_create" name="integrante1_id"
+                                    class="@error('integrante1_id') is-invalid @enderror" placeholder="-- Elija Integrante 1 --">
                                     <option value="">-- Elija Integrante 1 --</option>
                                     @foreach ($profesoresParaTribunal as $profesor)
-                                    @if ( (empty($presidente_id) || $profesor->id != $presidente_id) && (empty($integrante2_id) || $profesor->id != $integrante2_id) )
-                                            <option value="{{ $profesor->id }}">{{ $profesor->name }} {{ $profesor->lastname }}</option>
-                                        @endif
+                                        <option value="{{ $profesor->id }}" @if( ($presidente_id == $profesor->id && !is_null($presidente_id)) || ($integrante2_id == $profesor->id && !is_null($integrante2_id)) ) disabled @endif>{{ $profesor->name }} {{ $profesor->lastname }}</option>
                                     @endforeach
-                                </select>
-                                @error('integrante1_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                </x-searchable-select>
+                                @error('integrante1_id')
+                                    <div class="text-danger small mt-1">
+                                        <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                                    </div>
+                                @enderror
                             </div>
                             {{-- Integrante 2 --}}
                             <div class="col-md-4 mb-3">
                                 <label for="integrante2_id_create" class="form-label">Integrante 2</label>
-                                <select wire:model.defer="integrante2_id" id="integrante2_id_create" name="integrante2_id"
-                                    class="form-select @error('integrante2_id') is-invalid @enderror">
+                                <x-searchable-select wire:model.defer="integrante2_id" id="integrante2_id_create" name="integrante2_id"
+                                    class="@error('integrante2_id') is-invalid @enderror" placeholder="-- Elija Integrante 2 --">
                                     <option value="">-- Elija Integrante 2 --</option>
                                     @foreach ($profesoresParaTribunal as $profesor)
-                                    @if ( (empty($presidente_id) || $profesor->id != $presidente_id) && (empty($integrante1_id) || $profesor->id != $integrante1_id) )
-                                            <option value="{{ $profesor->id }}">{{ $profesor->name }} {{ $profesor->lastname }}</option>
-                                        @endif
+                                        <option value="{{ $profesor->id }}" @if( ($presidente_id == $profesor->id && !is_null($presidente_id)) || ($integrante1_id == $profesor->id && !is_null($integrante1_id)) ) disabled @endif>{{ $profesor->name }} {{ $profesor->lastname }}</option>
                                     @endforeach
-                                </select>
-                                @error('integrante2_id') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                                </x-searchable-select>
+                                @error('integrante2_id')
+                                    <div class="text-danger small mt-1">
+                                        <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                                    </div>
+                                @enderror
                             </div>
                         </div>
                     </div>
@@ -465,11 +479,12 @@
                     data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <form wire:submit.prevent="importarTribunales">
+                @if(!$showPreview)
+                <form wire:submit.prevent="previsualizarTribunales">
                     {{-- Fecha del Tribunal --}}
                     <div class="mb-3">
                         <label for="fechaImportacion" class="form-label">
-                            Fecha del Tribunal <span class="text-danger">*</span>
+                            <i class="bi bi-calendar-date text-primary me-1"></i>Fecha del Tribunal <span class="text-danger">*</span>
                         </label>
                         <input wire:model.defer="fechaImportacion" type="date"
                                class="form-control @error('fechaImportacion') is-invalid @enderror"
@@ -478,7 +493,6 @@
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                         <small class="form-text text-muted">
-                            <i class="bi bi-calendar-check"></i>
                             Todos los tribunales importados se crearán para esta fecha.
                         </small>
                     </div>
@@ -486,79 +500,179 @@
                     {{-- Archivo Excel --}}
                     <div class="mb-3">
                         <label for="archivoImportacion" class="form-label">
-                            Archivo Excel <span class="text-danger">*</span>
+                            <i class="bi bi-file-earmark-arrow-up text-primary me-1"></i>Archivo Excel <span class="text-danger">*</span>
                         </label>
-                        <input wire:model="archivoImportacion" type="file"
-                               class="form-control @error('archivoImportacion') is-invalid @enderror"
-                               id="archivoImportacion" accept=".xlsx,.xls,.csv">
+                        <div class="input-group">
+                            <span class="input-group-text bg-light"><i class="bi bi-paperclip text-primary"></i></span>
+                            <input wire:model="archivoImportacion" type="file"
+                                   class="form-control @error('archivoImportacion') is-invalid @enderror"
+                                   id="archivoImportacion" accept=".xlsx,.xls,.csv">
+                        </div>
                         @error('archivoImportacion')
                             <div class="invalid-feedback">{{ $message }}</div>
                         @enderror
                         <small class="form-text text-muted">
-                            <i class="bi bi-file-earmark-excel"></i>
                             Formatos aceptados: Excel (.xlsx, .xls) o CSV. Tamaño máximo: 10MB
                         </small>
                     </div>
 
-                    {{-- Indicador de carga --}}
-                    <div wire:loading wire:target="archivoImportacion" class="alert alert-secondary">
-                        <div class="spinner-border spinner-border-sm me-2" role="status">
-                            <span class="visually-hidden">Cargando...</span>
+                    {{-- Información del formato esperado --}}
+                    <div class="alert border-0 mb-4" style="background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);">
+                        <div class="d-flex align-items-start">
+                            <i class="bi bi-info-circle-fill text-primary me-2 mt-1" style="font-size: 1.2rem;"></i>
+                            <div>
+                                <h6 class="fw-bold text-primary mb-2">
+                                    <i class="bi bi-file-earmark-spreadsheet me-1"></i>Formato esperado del archivo Excel:
+                                </h6>
+                                <ul class="mb-0 small text-dark">
+                                    <li>Los datos deben empezar en la <strong>fila 7</strong>.</li>
+                                    <li>La <strong>fila 6</strong> debe contener los encabezados exactos: <br>
+                                        <code>TRIBUNAL</code>, <code>CASO</code>, <code>ESTUDIANTE</code>, <code>DESIGNACION</code>, <code>DOCENTES</code>, <code>HORARIO</code>, <code>LABORATORIO</code>.
+                                    </li>
+                                    <li>Cada estudiante debe ocupar <strong>exactamente 3 filas</strong> (una por cada miembro: Presidente, Integrante 1, Integrante 2 en la columna DESIGNACION).</li>
+                                    <li>Se permite el uso de <strong>celdas combinadas</strong> para TRIBUNAL, CASO, ESTUDIANTE, HORARIO y LABORATORIO.</li>
+                                    <li>La columna <strong>HORARIO</strong> debe separar las horas de inicio y fin (ej. "08H00 - 09H00").</li>
+                                </ul>
+                            </div>
                         </div>
-                        Cargando archivo...
                     </div>
 
-                    {{-- Vista previa del archivo cargado --}}
-                    @if ($archivoImportacion && !$errors->has('archivoImportacion'))
-                        <div class="alert alert-success">
-                            <i class="bi bi-check-circle"></i>
-                            Archivo cargado: <strong>{{ $archivoImportacion->getClientOriginalName() }}</strong>
-                            ({{ number_format($archivoImportacion->getSize() / 1024, 2) }} KB)
+                    <div class="d-flex justify-content-end mt-4">
+                        <button type="button" class="btn btn-secondary me-2" wire:click="cerrarModalImportacion" data-bs-dismiss="modal">
+                            <i class="bi bi-x-circle me-1"></i> Cancelar
+                        </button>
+                        <button type="submit" class="btn px-4" style="background: linear-gradient(135deg, #3498db 0%, #2980b9 100%); color: white; border: none;" 
+                                wire:loading.attr="disabled" wire:target="previsualizarTribunales, archivoImportacion"
+                                @if(!$archivoImportacion || !$fechaImportacion) disabled @endif>
+                            <span wire:loading wire:target="previsualizarTribunales" class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                            <i class="bi bi-eye" wire:loading.remove wire:target="previsualizarTribunales"></i>
+                            <span wire:loading.remove wire:target="previsualizarTribunales">Previsualizar Datos</span>
+                            <span wire:loading wire:target="previsualizarTribunales">Procesando...</span>
+                        </button>
+                    </div>
+                </form>
+                @else
+                    <div class="alert alert-info border-0 mb-4" style="background-color: #e3f2fd;">
+                        <div class="d-flex align-items-center">
+                            <i class="bi bi-eye text-primary fs-4 me-3"></i>
+                            <div>
+                                <h6 class="mb-1 fw-bold text-primary">Previsualización de Datos</h6>
+                                <p class="mb-0 small text-primary">Revisa los datos antes de importarlos. Solo se importarán los tribunales que no tengan errores.</p>
+                            </div>
                         </div>
-                    @endif
+                    </div>
 
-                    {{-- Mensajes de resultado de importación --}}
+                    <div class="table-responsive mb-4" style="max-height: 400px; overflow-y: auto;">
+                        <table class="table table-hover table-bordered align-middle text-sm">
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th style="width: 60px;">Estado</th>
+                                    <th>Estudiante</th>
+                                    <th>Tribunal / Caso</th>
+                                    <th>Horario / Laboratorio</th>
+                                    <th>Miembros (P / I1 / I2)</th>
+                                    <th>Detalles</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($previewData as $row)
+                                    <tr class="{{ $row['is_valid'] ? '' : 'table-danger' }}">
+                                        <td class="text-center">
+                                            @if($row['is_valid'])
+                                                <i class="bi bi-check-circle-fill text-success fs-5" title="Válido"></i>
+                                            @else
+                                                <i class="bi bi-exclamation-triangle-fill text-danger fs-5" title="Con errores"></i>
+                                            @endif
+                                        </td>
+                                        <td>{{ $row['estudiante_raw'] ?? '-' }}</td>
+                                        <td>
+                                            <strong>{{ $row['tribunal_raw'] ?? '-' }}</strong><br>
+                                            <span class="text-muted small">{{ $row['caso_raw'] ?? '-' }}</span>
+                                        </td>
+                                        <td>
+                                            <i class="bi bi-clock me-1"></i>{{ $row['horario'] ?? '-' }}<br>
+                                            <i class="bi bi-pc-display me-1"></i>{{ $row['laboratorio'] ?? '-' }}
+                                        </td>
+                                        <td>
+                                            @if($row['is_valid'])
+                                                <div class="small">
+                                                    <strong>P:</strong> {{ $row['presidente'] }}<br>
+                                                    <strong>I1:</strong> {{ $row['integrante1'] }}<br>
+                                                    <strong>I2:</strong> {{ $row['integrante2'] }}
+                                                </div>
+                                            @else
+                                                <span class="text-muted">-</span>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            @if(!$row['is_valid'])
+                                                <ul class="mb-0 text-danger ps-3 small">
+                                                    @foreach($row['errors'] as $error)
+                                                        <li>{{ $error }}</li>
+                                                    @endforeach
+                                                </ul>
+                                            @else
+                                                <span class="text-success small"><i class="bi bi-check me-1"></i>Listo</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="6" class="text-center py-4 text-muted">
+                                            No se encontraron tribunales válidos en el archivo.
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center bg-light p-3 rounded mb-4">
+                        <div>
+                            @php
+                                $validRows = collect($previewData)->where('is_valid', true)->count();
+                                $invalidRows = collect($previewData)->where('is_valid', false)->count();
+                            @endphp
+                            <span class="badge bg-success rounded-pill px-3 py-2 me-2">Válidos: {{ $validRows }}</span>
+                            @if($invalidRows > 0)
+                                <span class="badge bg-danger rounded-pill px-3 py-2">Con errores: {{ $invalidRows }}</span>
+                            @endif
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" wire:click="cerrarModalImportacion" data-bs-dismiss="modal" class="btn btn-outline-secondary">
+                                <i class="bi bi-x-circle me-2"></i>Cancelar
+                            </button>
+                            <button type="button" 
+                                    class="btn px-4" 
+                                    style="background: linear-gradient(135deg, #3d8e72ff 0%, #3da66aff 100%); color: white; border: none;"
+                                    wire:click="importarTribunales"
+                                    {{ $validRows === 0 ? 'disabled' : '' }}>
+                                <i class="bi bi-check-circle me-2"></i>Confirmar e Importar
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- Mensajes de resultado de importación final --}}
                     @if (!empty($mensajesImportacion))
-                        <div class="card mt-4">
+                        <div class="card mt-4 border-0 shadow-sm">
                             <div class="card-header bg-light">
-                                <h6 class="mb-0">
-                                    <i class="bi bi-clipboard-data"></i> Resultado de la Importación
-                                </h6>
+                                <h6 class="mb-0 fw-bold"><i class="bi bi-clipboard-data text-primary me-2"></i>Resultados de la Importación</h6>
                             </div>
                             <div class="card-body">
-                                {{-- Resumen --}}
-                                <div class="row mb-3">
-                                    <div class="col-md-4">
-                                        <div class="text-center p-2 bg-success bg-opacity-10 rounded">
-                                            <div class="fs-3 text-success fw-bold">{{ $mensajesImportacion['exitosos'] }}</div>
-                                            <small class="text-muted">Exitosos</small>
-                                        </div>
+                                @if ($mensajesImportacion['exitosos'] > 0)
+                                    <div class="alert alert-success d-flex align-items-center mb-3">
+                                        <i class="bi bi-check-circle-fill me-3 fs-3"></i>
+                                        <div><strong>¡Se importaron exitosamente {{ $mensajesImportacion['exitosos'] }} tribunales!</strong></div>
                                     </div>
-                                    <div class="col-md-4">
-                                        <div class="text-center p-2 bg-danger bg-opacity-10 rounded">
-                                            <div class="fs-3 text-danger fw-bold">{{ count($mensajesImportacion['errores']) }}</div>
-                                            <small class="text-muted">Con Errores</small>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-4">
-                                        <div class="text-center p-2 bg-primary bg-opacity-10 rounded">
-                                            <div class="fs-3 text-primary fw-bold">{{ $mensajesImportacion['total'] }}</div>
-                                            <small class="text-muted">Total</small>
-                                        </div>
-                                    </div>
-                                </div>
+                                @endif
 
-                                {{-- Lista de errores --}}
                                 @if (count($mensajesImportacion['errores']) > 0)
                                     <div class="alert alert-danger mb-0">
-                                        <h6 class="alert-heading">
-                                            <i class="bi bi-exclamation-triangle"></i> Tribunales con Errores
-                                        </h6>
-                                        <div class="list-group list-group-flush">
+                                        <h6 class="alert-heading fw-bold"><i class="bi bi-exclamation-triangle-fill me-2"></i>No se pudieron importar {{ count($mensajesImportacion['errores']) }} tribunales:</h6>
+                                        <div class="list-group list-group-flush mt-2">
                                             @foreach ($mensajesImportacion['errores'] as $error)
-                                                <div class="list-group-item bg-transparent px-0 border-0 border-bottom py-2">
-                                                    <strong>{{ $error['tribunal'] }}:</strong>
-                                                    <span class="text-danger">{{ $error['mensaje'] }}</span>
+                                                <div class="list-group-item bg-transparent px-0 border-0 border-bottom py-1 small">
+                                                    <strong>{{ $error['tribunal'] }}:</strong> <span class="text-danger">{{ $error['mensaje'] }}</span>
                                                 </div>
                                             @endforeach
                                         </div>
@@ -567,26 +681,7 @@
                             </div>
                         </div>
                     @endif
-
-                    <div class="modal-footer mt-4">
-                        <button type="button" class="btn btn-secondary" wire:click="cerrarModalImportacion"
-                            data-bs-dismiss="modal">
-                            <i class="bi bi-x-lg"></i> Cancelar
-                        </button>
-                        <button type="submit" class="btn btn-primary"
-                                wire:loading.attr="disabled"
-                                wire:target="importarTribunales"
-                                @if(!$archivoImportacion || !$fechaImportacion) disabled @endif>
-                            <span wire:loading.remove wire:target="importarTribunales">
-                                <i class="bi bi-upload"></i> Importar Tribunales
-                            </span>
-                            <span wire:loading wire:target="importarTribunales">
-                                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                                Importando...
-                            </span>
-                        </button>
-                    </div>
-                </form>
+                @endif
             </div>
         </div>
     </div>

@@ -16,10 +16,10 @@
                     @endif
                     <div>
                         <h1 class="h3 mb-1 fw-bold text-white" style="text-shadow: 2px 2px 4px rgba(0,0,0,0.3);">
-                            MIS ACTAS FIRMADAS
+                            GESTIÓN DE ACTAS FIRMADAS
                         </h1>
                         <p class="mb-0 text-white" style="text-shadow: 1px 1px 2px rgba(0,0,0,0.2);">
-                            Gestión de actas firmadas de tribunales donde soy presidente
+                            Módulo centralizado para subir y descargar actas firmadas de tribunales cerrados
                         </p>
                     </div>
                 </div>
@@ -34,13 +34,33 @@
         <!-- Header con Buscador -->
         <div class="card-header border-0 py-3" style="background-color: #f8f9fa;">
             <div class="row align-items-center mb-3">
-                <div class="col-md-6">
+                <div class="col-md-4">
                     <h5 class="mb-0 fw-bold" style="color: #2d7a5f;">
                         <i class="bi bi-file-earmark-pdf me-2"></i>Tribunales Cerrados
                     </h5>
                 </div>
-                <div class="col-md-6">
-                    <div class="input-group">
+                
+                @if($isSuperAdmin || $periodos->count() > 0)
+                    <div class="col-md-2">
+                        <select wire:model="periodoSeleccionado" class="form-select form-select-sm">
+                            <option value="">Todos los Períodos</option>
+                            @foreach($periodos as $periodo)
+                                <option value="{{ $periodo->id }}">{{ $periodo->codigo_periodo }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select wire:model="carreraPeriodoSeleccionado" class="form-select form-select-sm">
+                            <option value="">Todas las Carreras</option>
+                            @foreach($carrerasPeriodos as $cp)
+                                <option value="{{ $cp->id }}">{{ $cp->carrera->nombre }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
+                
+                <div class="col-md-3 mt-2 mt-md-0">
+                    <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white border-end-0">
                             <i class="bi bi-search text-muted"></i>
                         </span>
@@ -133,11 +153,13 @@
                                                 <i class="bi bi-download"></i>
                                             </button>
                                         @endif
-                                        <button type="button" class="btn btn-outline-primary"
-                                                wire:click="abrirModalSubir({{ $tribunal->id }})"
-                                                title="{{ $tribunal->acta_firmada_path ? 'Reemplazar Acta Firmada' : 'Subir Acta Firmada' }}">
-                                            <i class="bi bi-upload"></i>
-                                        </button>
+                                        @if($this->puedeSubirActa($tribunal))
+                                            <button type="button" class="btn btn-outline-primary"
+                                                    wire:click="abrirModalSubir({{ $tribunal->id }})"
+                                                    title="{{ $tribunal->acta_firmada_path ? 'Reemplazar Acta Firmada' : 'Subir Acta Firmada' }}">
+                                                <i class="bi bi-upload"></i>
+                                            </button>
+                                        @endif
                                         <a href="{{ route('periodos.tribunales.profile', $tribunal->id) }}"
                                            class="btn btn-outline-info btn-sm"
                                            title="Ver perfil del tribunal para exportar acta">
@@ -150,7 +172,7 @@
                             <tr>
                                 <td colspan="7" class="text-center py-5">
                                     <i class="bi bi-inbox fs-1 d-block mb-2 text-muted"></i>
-                                    <p class="text-muted mb-0">No se encontraron tribunales cerrados donde seas presidente</p>
+                                    <p class="text-muted mb-0">No se encontraron tribunales cerrados según sus permisos de acceso.</p>
                                 </td>
                             </tr>
                         @endforelse
@@ -182,7 +204,7 @@
                 <i class="bi bi-info-circle me-2"></i>Información
             </h5>
             <ul class="mb-0">
-                <li>Solo se muestran tribunales donde usted es presidente y están en estado <strong>CERRADO</strong>.</li>
+                <li>Se muestran los tribunales en estado <strong>CERRADO</strong> a los que usted tiene acceso según su rol (Presidente, Director, Apoyo o Super Admin).</li>
                 <li>El botón <i class="bi bi-file-pdf"></i> le llevará al perfil del tribunal donde puede <strong>exportar el acta PDF completa</strong> con todas las calificaciones antes de firmarla.</li>
                 <li>El archivo que suba debe estar en formato <strong>PDF</strong> y no debe superar los <strong>10MB</strong>.</li>
                 <li>Puede reemplazar un acta subida anteriormente subiéndola nuevamente.</li>

@@ -49,8 +49,17 @@
 											Actions
 										</a>
 										<ul class="dropdown-menu">
-											<li><a data-bs-toggle="modal" data-bs-target="#updateDataModal" class="dropdown-item" wire:click="edit({{$row->id}})"><i class="fa fa-edit"></i> Edit </a></li>
-											<li><a class="dropdown-item" onclick="confirm('Confirm Delete Carreras Periodo id {{$row->id}}? \nDeleted Carreras Periodos cannot be recovered!')||event.stopImmediatePropagation()" wire:click="destroy({{$row->id}})"><i class="fa fa-trash"></i> Delete </a></li>
+											<li>
+                                                <a class="dropdown-item" wire:click="edit({{$row->id}})" style="cursor: pointer;">
+                                                    <span wire:loading.remove wire:target="edit({{$row->id}})">
+                                                        <i class="fa fa-edit"></i> Edit
+                                                    </span>
+                                                    <span wire:loading wire:target="edit({{$row->id}})">
+                                                        <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Cargando...
+                                                    </span>
+                                                </a>
+                                            </li>
+											<li><a class="dropdown-item" href="#" wire:click.prevent="destroy({{$row->id}})" wire:confirm="¿Confirma eliminar Carreras Periodo id {{$row->id}}? Esta acción no se puede deshacer."><i class="fa fa-trash"></i> Delete </a></li>
 										</ul>
 									</div>
 								</td>

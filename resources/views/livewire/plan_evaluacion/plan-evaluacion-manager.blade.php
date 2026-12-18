@@ -80,6 +80,23 @@
                             wire:model.defer="descripcionPlan" rows="3" placeholder="Breve descripción del propósito del plan..."></textarea>
                         @error('descripcionPlan') <span class="invalid-feedback">{{ $message }}</span> @enderror
                     </div>
+                    <div class="mb-3">
+                        <label for="plantilla_acta_word_id" class="form-label">Plantilla de Acta Word</label>
+                        <x-searchable-select class="@error('plantilla_acta_word_id') is-invalid @enderror" 
+                                id="plantilla_acta_word_id" 
+                                wire:model.defer="plantilla_acta_word_id" placeholder="-- No generar actas todavía --">
+                            <option value="">-- No generar actas todavía --</option>
+                            @foreach($plantillas_acta_disponibles ?? [] as $plantilla)
+                                <option value="{{ $plantilla->id }}">{{ $plantilla->nombre }}</option>
+                            @endforeach
+                        </x-searchable-select>
+                        <small class="text-muted d-block mt-1">La plantilla que usarán los tribunales de esta carrera/período para imprimir sus actas.</small>
+                        @error('plantilla_acta_word_id') 
+                            <div class="text-danger small mt-1">
+                                <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                            </div>
+                        @enderror
+                    </div>
                 </div>
             </div>
 
@@ -139,15 +156,19 @@
                                     <label for="item_tipo_{{ $index }}" class="form-label fw-semibold">
                                         <i class="bi bi-tag me-1"></i>Tipo de Ítem
                                     </label>
-                                    <select
-                                        class="form-select @error('items.'.$index.'.tipo_item') is-invalid @enderror"
+                                    <x-searchable-select
+                                        class="@error('items.'.$index.'.tipo_item') is-invalid @enderror"
                                         id="item_tipo_{{ $index }}"
-                                        wire:model="items.{{ $index }}.tipo_item">
+                                        wire:model="items.{{ $index }}.tipo_item" placeholder="Seleccione el tipo">
                                         @foreach ($tiposItemDisponibles as $key => $value)
                                             <option value="{{ $key }}">{{ $value }}</option>
                                         @endforeach
-                                    </select>
-                                    @error('items.'.$index.'.tipo_item') <span class="invalid-feedback">{{ $message }}</span> @enderror
+                                    </x-searchable-select>
+                                    @error('items.'.$index.'.tipo_item') 
+                                        <div class="text-danger small mt-1">
+                                            <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                                        </div>
+                                    @enderror
                                 </div>
                                 {{-- Ponderación Global --}}
                                 <div class="col-md-3 mb-3">
@@ -181,14 +202,18 @@
                                         <label for="item_rubrica_{{ $index }}" class="form-label fw-semibold">
                                             <i class="bi bi-grid-3x3 me-1"></i>Plantilla de Rúbrica
                                         </label>
-                                        <select class="form-select @error('items.'.$index.'.rubrica_plantilla_id') is-invalid @enderror"
-                                            id="item_rubrica_{{ $index }}" wire:model="items.{{ $index }}.rubrica_plantilla_id">
+                                        <x-searchable-select class="@error('items.'.$index.'.rubrica_plantilla_id') is-invalid @enderror"
+                                            id="item_rubrica_{{ $index }}" wire:model="items.{{ $index }}.rubrica_plantilla_id" placeholder="Seleccione una plantilla...">
                                             <option value="">Seleccione una plantilla...</option>
                                             @foreach ($plantillasRubricasDisponibles as $plantilla)
                                                 <option value="{{ $plantilla->id }}">{{ $plantilla->nombre }}</option>
                                             @endforeach
-                                        </select>
-                                        @error('items.'.$index.'.rubrica_plantilla_id') <span class="invalid-feedback d-block">{{ $message }}</span> @enderror
+                                        </x-searchable-select>
+                                        @error('items.'.$index.'.rubrica_plantilla_id')
+                                            <div class="text-danger small mt-1">
+                                                <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                                            </div>
+                                        @enderror
                                     </div>
                                 </div>
 
@@ -241,15 +266,19 @@
                                                     </label>
                                                 </div>
                                                 <div class="col-md-6">
-                                                    <select class="form-select @error('items.'.$index.'.asignaciones_componentes.'.$compPlantilla->id) is-invalid @enderror"
+                                                    <x-searchable-select class="@error('items.'.$index.'.asignaciones_componentes.'.$compPlantilla->id) is-invalid @enderror"
                                                         id="comp_calif_{{ $index }}_{{ $compPlantilla->id }}"
-                                                        wire:model.defer="items.{{ $index }}.asignaciones_componentes.{{ $compPlantilla->id }}">
+                                                        wire:model.defer="items.{{ $index }}.asignaciones_componentes.{{ $compPlantilla->id }}" placeholder="Seleccione quién califica...">
                                                         <option value="">Seleccione quién califica...</option>
                                                         @foreach ($opcionesCalificadoPorComponenteRubricaFiltradas as $keyOpt => $valueOpt)
                                                             <option value="{{ $keyOpt }}">{{ $valueOpt }}</option>
                                                         @endforeach
-                                                    </select>
-                                                    @error('items.'.$index.'.asignaciones_componentes.'.$compPlantilla->id) <span class="invalid-feedback d-block">{{ $message }}</span> @enderror
+                                                    </x-searchable-select>
+                                                    @error('items.'.$index.'.asignaciones_componentes.'.$compPlantilla->id)
+                                                        <div class="text-danger small mt-1">
+                                                            <i class="bi bi-exclamation-circle me-1"></i>{{ $message }}
+                                                        </div>
+                                                    @enderror
                                                 </div>
                                             </div>
                                         @endforeach

@@ -30,7 +30,11 @@ class UserController extends Controller
      */
     public function profile($id)
     {
-        $user = User::find(decrypt($id));
+        $decryptedId = decrypt($id);
+        if (auth()->id() !== $decryptedId && !\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user())) {
+            abort(403, 'No tienes permisos para ver este perfil.');
+        }
+        $user = User::find($decryptedId);
         $roles = Role::all();
         $selectedRoles = [];
         return view('livewire.users.profileInfo', compact('user', 'roles', 'selectedRoles'));
@@ -43,6 +47,9 @@ class UserController extends Controller
     }
     public function updateRoles(Request $data, $id)
     {
+        if (!\App\Helpers\ContextualAuth::isSuperAdminOrAdmin(auth()->user())) {
+            abort(403, 'No tienes permisos para actualizar roles.');
+        }
 
         $user = User::find(decrypt($id));
 
